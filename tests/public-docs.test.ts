@@ -17,6 +17,14 @@ import { CREDIT_EXPIRY_MONTHS, MAX_TOP_UP_USD } from '../src/lib/usage'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const llms = readFileSync(resolve(ROOT, 'public/llms.txt'), 'utf8')
 const agent = readFileSync(resolve(ROOT, 'public/agent.md'), 'utf8')
+const mcp = readFileSync(resolve(ROOT, 'agent/mcp.mjs'), 'utf8')
+const cli = readFileSync(resolve(ROOT, 'agent/cli.mjs'), 'utf8')
+
+/** The tools the MCP server actually advertises, read from its source. The
+ * server cannot be imported here: it opens a store at module load. */
+const MCP_TOOLS = [...mcp.matchAll(/^ {4}name: '([a-z_]+)'/gm)].map((match) => match[1])
+/** Every `case '<command>'` in the CLI, top level and nested under `vault`. */
+const CLI_COMMANDS = [...cli.matchAll(/^\s+case '([a-z]+)':/gm)].map((match) => match[1])
 
 /** Words that only show up if a Spanish sentence came back. */
 const SPANISH = [
@@ -70,18 +78,19 @@ describe('llms.txt', () => {
     expect(llms).toContain('https://firemd.app/pricing')
   })
 
-  it('lists the seven MCP tools by name', () => {
-    for (const tool of [
+  it('lists the eight MCP tools by name', () => {
+    expect(MCP_TOOLS).toEqual([
       'notes_list',
       'notes_read',
       'notes_patch',
       'notes_append',
       'notes_search',
       'notes_create',
+      'tags_list',
       'folders_list',
-    ]) {
-      expect(llms).toContain(tool)
-    }
+    ])
+    expect(llms).toContain('eight text tools')
+    for (const tool of MCP_TOOLS) expect(llms, tool).toContain(tool)
   })
 
   it('quotes the packs and the expiry the app enforces', () => {
@@ -93,30 +102,39 @@ describe('llms.txt', () => {
 })
 
 describe('agent.md', () => {
-  it('documents every command an agent needs, including the etag flow', () => {
-    for (const command of [
-      'firemd login',
-      'firemd whoami',
-      'firemd ls',
-      'firemd cat',
-      'firemd find',
-      'firemd patch',
-      'firemd append',
-      'firemd new',
-      'firemd rm',
-      'firemd vault pull',
-      'firemd vault push',
-    ]) {
-      expect(agent).toContain(command)
-    }
+  it('documents every command the CLI implements, including the etag flow', () => {
+    // A command that exists but is undocumented is a dead end for the agent; a
+    // command that is documented but missing is worse. Both are caught here.
+    expect(CLI_COMMANDS).toEqual(
+      expect.arrayContaining(['login', 'whoami', 'agents', 'name', 'logout', 'ls', 'folders', 'cat'])
+    )
+    for (const command of CLI_COMMANDS) expect(agent, command).toContain(`firemd ${command}`)
     expect(agent).toContain('--etag')
   })
 
+  it('documents every MCP tool the server exposes, with the right count', () => {
+    expect(agent).toContain('eight text tools')
+    for (const tool of MCP_TOOLS) expect(agent, tool).toContain(`\`${tool}\``)
+  })
+
   it('keeps the exit-code contract intact', () => {
-    for (const code of ['E_ETAG', 'E_NOT_FOUND', 'E_AMBIGUOUS', 'E_USAGE']) {
+    for (const code of ['E_ETAG', 'E_NOT_FOUND', 'E_AMBIGUOUS', 'E_USAGE', 'E_CANVAS']) {
       expect(agent).toContain(code)
     }
     expect(agent).toMatch(/\| 64 \|/)
+    expect(agent).toMatch(/\| 75 \|/)
+  })
+
+  it('names the conflict copy the vault writes, and how it prunes', () => {
+    expect(agent).toContain('.conflicto-YYYYMMDDhhmm.md')
+    expect(agent).toMatch(/--prune/)
+  })
+
+  it('says how the CLI finds the public Firebase key', () => {
+    // `firemd login` is the first documented step: it must not require an
+    // export the reader was never told about.
+    expect(agent).toContain('FIREMD_API_KEY')
+    expect(agent).toContain('.env')
   })
 
   it('warns that permissions are the user’s, not something to work around', () => {

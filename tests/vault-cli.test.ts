@@ -12,12 +12,23 @@ let vault: typeof import('../agent/vault.mjs')
 let agentUid: string
 let dir: string
 
-async function anonymousUser(): Promise<{ idToken: string; uid: string }> {
+/**
+ * A signed-in account, not an anonymous one: the rules refuse `create` for
+ * anonymous identities, and `vault push` creates notes. A real `firemd login`
+ * is Google, so this is the identity the vault is meant to run as.
+ */
+async function passwordUser(): Promise<{ idToken: string; uid: string }> {
+  const email = `vault-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`
   const response = await fetch(
     'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key',
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' }
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true }),
+    }
   )
   const data = await response.json()
+  if (!data.idToken) throw new Error(`auth emulator: ${JSON.stringify(data)}`)
   return { idToken: data.idToken, uid: data.localId }
 }
 
@@ -40,7 +51,7 @@ beforeAll(async () => {
   core = await import('../agent/core.mjs')
   vault = await import('../agent/vault.mjs')
 
-  const agent = await anonymousUser()
+  const agent = await passwordUser()
   agentUid = agent.uid
   process.env.FIREMD_ID_TOKEN = agent.idToken
 })
@@ -104,6 +115,16 @@ describe('vault pull', () => {
 })
 
 describe('vault push', () => {
+  it('does not rewrite a file that did not change since the pull', async () => {
+    const db = await core.openStore()
+    await vault.pull(db, { dir })
+
+    const result = await vault.push(db, { dir })
+    expect(result.updated).toBe(0)
+    expect(result.created).toEqual([])
+    expect(result.unchanged).toBe(1)
+  })
+
   it('uploads a local edit and keeps tags in sync', async () => {
     const db = await core.openStore()
     await vault.pull(db, { dir })
@@ -136,11 +157,30 @@ describe('vault push', () => {
     expect(result.updated).toBe(0)
     expect(result.conflicts).toHaveLength(1)
 
+    // The name is part of the contract agent.md publishes.
+    expect(result.conflicts[0].conflict).toMatch(/^Trabajo\/Ideas\.conflicto-\d{12}\.md$/)
+
     const conflictFile = join(dir, result.conflicts[0].conflict)
     expect(readFileSync(conflictFile, 'utf8')).toContain('mi edición local')
 
     const body = await db.get('notes/noteideas01/body', 'main')
     expect(body.data.markdown).toContain('rema editado')
+  })
+
+  it('never uploads a conflict copy as a new note', async () => {
+    const db = await core.openStore()
+    await vault.pull(db, { dir })
+
+    const remote = await core.readNote(db, 'noteideas')
+    await core.replaceNote(db, 'noteideas', '# Ideas\n\nremoto\n', { etag: remote.etag })
+    writeFileSync(join(dir, 'Trabajo', 'Ideas.md'), '# Ideas\n\nlocal\n')
+
+    const first = await vault.push(db, { dir })
+    expect(first.conflicts).toHaveLength(1)
+
+    const second = await vault.push(db, { dir })
+    expect(second.created).toEqual([])
+    expect(second.updated).toBe(0)
   })
 
   it('creates a note for a new file inside a shared folder', async () => {
@@ -149,6 +189,7 @@ describe('vault push', () => {
     writeFileSync(join(dir, 'Trabajo', 'Nueva.md'), '# Nueva\n\ncontenido #x\n')
 
     const result = await vault.push(db, { dir })
+    expect(result.errors, result.errors.join(' | ')).toEqual([])
     expect(result.created).toContain('Trabajo/Nueva.md')
     expect(await core.searchNotes(db, 'contenido')).toMatch(/Nueva|contenido/)
   })
@@ -161,5 +202,35 @@ describe('vault push', () => {
     const result = await vault.push(db, { dir })
     expect(result.errors.join(' ')).toMatch(/creá la nota desde la app/)
     expect(readdirSync(dir)).toContain('Suelta.md')
+  })
+})
+
+describe('vault pull --prune', () => {
+  it('deletes the local file of a note that no longer exists in the cloud', async () => {
+    const db = await core.openStore()
+    await vault.pull(db, { dir })
+    const file = join(dir, 'Trabajo', 'Ideas.md')
+    expect(existsSync(file)).toBe(true)
+
+    // Editor role can write a note but not delete it, so remove it as an admin
+    // would: the test is about what `pull` does with a note gone from the cloud.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const firestore = ctx.firestore()
+      const { deleteDoc, doc } = await import('firebase/firestore')
+      await deleteDoc(doc(firestore, 'notes', 'noteideas01', 'body', 'main'))
+      await deleteDoc(doc(firestore, 'notes', 'noteideas01'))
+    })
+
+    // Without `--prune` the local copy is untouched: it is still the user's work.
+    const kept = await vault.pull(db, { dir })
+    expect(kept.pruned).toEqual([])
+    expect(existsSync(file)).toBe(true)
+
+    const pruned = await vault.pull(db, { dir, prune: true })
+    expect(pruned.pruned).toContain('Trabajo/Ideas.md')
+    expect(existsSync(file)).toBe(false)
+
+    const manifest = JSON.parse(readFileSync(join(dir, '.firemd', 'manifest.json'), 'utf8'))
+    expect(manifest.files['Trabajo/Ideas.md']).toBeUndefined()
   })
 })

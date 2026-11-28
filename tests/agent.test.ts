@@ -29,6 +29,29 @@ async function anonymousUser(): Promise<{ idToken: string; uid: string }> {
   return { idToken: data.idToken, uid: data.localId }
 }
 
+/**
+ * A signed-in account, not an anonymous one.
+ *
+ * The rules refuse to create notes or folders for anonymous identities
+ * (`notAnonymous()`), which is exactly what a real `firemd login` produces: the
+ * browser flow is Google. The anonymous sign-up is still tested on its own, in
+ * the identity block below.
+ */
+async function passwordUser(): Promise<{ idToken: string; uid: string }> {
+  const email = `agent-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`
+  const response = await fetch(
+    `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'secret123', returnSecureToken: true }),
+    }
+  )
+  const data = await response.json()
+  if (!data.idToken) throw new Error(`auth emulator: ${JSON.stringify(data)}`)
+  return { idToken: data.idToken, uid: data.localId }
+}
+
 function asAgent(token: string) {
   process.env.FIREMD_ID_TOKEN = token
 }
@@ -53,7 +76,7 @@ beforeAll(async () => {
   core = await import('../agent/core.mjs')
   auth = await import('../agent/auth.mjs')
 
-  const editor = await anonymousUser()
+  const editor = await passwordUser()
   editorToken = editor.idToken
   editorUid = editor.uid
   const viewer = await anonymousUser()
