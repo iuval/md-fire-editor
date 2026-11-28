@@ -251,8 +251,8 @@ no pisa el trabajo de otra persona.
 }
 ```
 
-Siete tools (`notes_list`, `notes_read`, `notes_patch`, `notes_append`, `notes_search`,
-`notes_create`, `folders_list`), esquemas de una línea y resultados de texto.
+Ocho tools (`notes_list`, `notes_read`, `notes_patch`, `notes_append`, `notes_search`,
+`notes_create`, `tags_list`, `folders_list`), esquemas de una línea y resultados de texto.
 
 ### Autenticación en detalle
 

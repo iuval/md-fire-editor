@@ -21,9 +21,9 @@
 
 ## MCP server
 
-`firemd-mcp` exposes seven text tools: `notes_list`, `notes_read`, `notes_patch`,
-`notes_append`, `notes_search`, `notes_create`, `folders_list`. It shares the CLI's
-credentials.
+`firemd-mcp` exposes eight text tools: `notes_list`, `notes_read`, `notes_patch`,
+`notes_append`, `notes_search`, `notes_create`, `tags_list`, `folders_list`. It shares the
+CLI's credentials.
 
 ## Pricing and quota
 
