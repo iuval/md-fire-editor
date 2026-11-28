@@ -15,6 +15,7 @@ import {
   moveTabToPane,
   openNoteIds,
   openTab,
+  pruneUnknownNotes,
   replaceActiveTab,
   sanitizeLayout,
   setActiveTab,
@@ -23,6 +24,7 @@ import {
   splitPane,
   splitPaneWithActiveTab,
   type PaneLeaf,
+  type PaneTree,
 } from '../src/lib/panes'
 
 function pane(id: string, noteId: string, tabId = `${id}-tab`): PaneLeaf {
@@ -495,3 +497,50 @@ describe('panes: splitting with a dropped tab', () => {
     expect(moveTabToNewPane(tree, from('nope', 't1'), 'p1', 'right', ids)).toBe(tree)
   })
 })
+
+/**
+ * A tab restored from `localStorage` can outlive its note: another device
+ * deletes it, or the account is wiped. The pane then subscribed to a document
+ * the rules refuse to read and showed the raw "Missing or insufficient
+ * permissions" instead of an empty state.
+ */
+describe('panes: tabs restored from an older session', () => {
+  const known = new Set(['a', 'b'])
+
+  it('closes a tab whose note is gone', () => {
+    const tree = pane('p1', 'gone')
+    expect(pruneUnknownNotes(tree, known)).toBeNull()
+  })
+
+  it('keeps the tabs that still exist and drops the rest', () => {
+    const tree = openTab(pane('p1', 'a'), 'p1', 'gone', 't2')
+    const pruned = pruneUnknownNotes(tree, known)
+    expect(pruned).not.toBeNull()
+    expect(openNoteIds(pruned!)).toEqual(['a'])
+  })
+
+  it('collapses a split whose only tab was pruned', () => {
+    const split: PaneTree = {
+      kind: 'split',
+      id: 's1',
+      direction: 'row',
+      ratio: 0.5,
+      first: pane('p1', 'a', 'p1-tab'),
+      second: pane('p2', 'gone', 'p2-tab'),
+    }
+    const pruned = pruneUnknownNotes(split, known)
+    expect(pruned?.kind).toBe('pane')
+    expect(openNoteIds(pruned!)).toEqual(['a'])
+  })
+
+  it('never prunes a note it was told to keep (deep link, note still being created)', () => {
+    const tree = pane('p1', 'linked')
+    expect(pruneUnknownNotes(tree, known, ['linked'])).not.toBeNull()
+  })
+
+  it('leaves a fully known workspace untouched, by identity', () => {
+    const tree = openTab(pane('p1', 'a'), 'p1', 'b', 't2')
+    expect(pruneUnknownNotes(tree, known)).toBe(tree)
+  })
+})
+

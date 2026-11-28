@@ -269,6 +269,38 @@ export function pruneEmptyPanes(tree: PaneTree): PaneTree {
   return { ...tree, first, second }
 }
 
+/**
+ * Drops the tabs whose note is not in the workspace any more.
+ *
+ * A layout restored from `localStorage` outlives the notes it names: another
+ * device deletes one, or the account is wiped. Keeping such a tab makes the
+ * pane subscribe to a document the rules refuse to read (`resource != null`
+ * fails for a missing note), and the pane showed the raw "Missing or
+ * insufficient permissions" instead of an empty state.
+ *
+ * `keep` is for ids that are legitimately unknown to the list: a `?note=` deep
+ * link to a shared note, or a note created moments ago.
+ *
+ * Returns `null` when nothing survives, so the caller can fall back to the
+ * first note of the workspace instead of an empty shell.
+ */
+export function pruneUnknownNotes(
+  tree: PaneTree,
+  knownIds: Iterable<string>,
+  keepIds: Iterable<string> = []
+): PaneTree | null {
+  const known = new Set(knownIds)
+  const keep = new Set(keepIds)
+  let next = tree
+  for (const noteId of openNoteIds(tree)) {
+    if (known.has(noteId) || keep.has(noteId)) continue
+    next = closeNote(next, noteId)
+  }
+  if (next === tree) return tree
+  const pruned = pruneEmptyPanes(next)
+  return openNoteIds(pruned).length > 0 ? pruned : null
+}
+
 export function closeTab(tree: PaneTree, paneId: string, tabId: string): PaneTree {
   const pane = findPane(tree, paneId)
   if (!pane || !pane.tabs.some((tab) => tab.id === tabId)) return tree
