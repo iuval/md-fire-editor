@@ -23,7 +23,7 @@ const HELP = `firemd — notas FireMD desde la terminal (con permisos del agente
   cat <id> [--max-bytes n] [--etag]          markdown crudo
   find <texto> [--tag t] [--limit n]         id:línea: texto
   tags                                      etiqueta\tnotas
-  vault pull [--dir ruta] [--prune]         nube → archivos .md
+  vault pull [--dir ruta] [--prune]         nube → archivos .md (prune borra los que ya no están)
   vault push [--dir ruta]                   archivos .md → nube (etag: nunca pisa)
   patch <id> [--etag e] [--find a --replace b]... [--all]
   append <id> [--text t]                     agrega al final (o stdin)
@@ -148,11 +148,20 @@ try {
         }
 
         case 'vault': {
-          const action = args._[1]
+          // `rest` starts after the `vault` command, so the action is the first
+          // positional argument. `args._[1]` silently parsed as undefined and
+          // every documented `firemd vault pull|push` exited 64.
+          const action = args._[0]
           const dir = typeof args.dir === 'string' ? args.dir : defaultDir()
           if (action === 'pull') {
             const result = await pull(db, { dir, prune: args.prune === true })
-            process.stdout.write(`ok ${result.written} notas en ${result.dir}\n`)
+            const pruned = result.pruned.length ? `, ${result.pruned.length} borradas` : ''
+            process.stdout.write(`ok ${result.written} notas en ${result.dir}${pruned}\n`)
+            if (result.pruneSkipped) {
+              process.stderr.write(
+                'aviso: hay 200 notas o más, así que `--prune` no borró nada. Repetí con el vault por debajo de ese tope.\n'
+              )
+            }
           } else if (action === 'push') {
             const result = await push(db, { dir })
             process.stdout.write(

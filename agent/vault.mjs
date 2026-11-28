@@ -2,14 +2,20 @@
 //
 // Local-first, but the server stays authoritative: every push carries the etag
 // the file had when it was pulled, so a stale file can never overwrite a newer
-// remote edit — it becomes a `<name>.conflicto-YYYYMMDD-HHMM.md` next to it.
+// remote edit — it becomes a `<name>.conflicto-YYYYMMDDhhmm.md` next to it.
 
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { AgentError, listNotes, readNote, replaceNote, resolveFolder, resolveNote } from './core.mjs'
 
 const MANIFEST = '.firemd/manifest.json'
+// A conflict copy is local work kept out of the way. Pushing it back would
+// upload a duplicate note on the next run, so it is never treated as a note.
+const CONFLICT_FILE = /\.conflicto-\d{12}\.(md|canvas)$/i
+// `listNotes` returns at most 200 notes. Pulling a page that size cannot prove
+// which notes are missing, so `--prune` has to stay off for it.
+const LISTING_CAP = 200
 // The app used to be called mdfire. A vault synced before the rename has its
 // manifest one directory over; reading it means the next push still recognises
 // the files it already uploaded instead of re-creating them as duplicates.
@@ -51,7 +57,9 @@ async function listMarkdown(dir, base = dir, out = []) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) await listMarkdown(full, base, out)
     // Canvases are vault files too; anything else is not a note.
-    else if (/\.(md|canvas)$/i.test(entry.name)) out.push(relative(base, full))
+    else if (/\.(md|canvas)$/i.test(entry.name) && !CONFLICT_FILE.test(entry.name)) {
+      out.push(relative(base, full))
+    }
   }
   return out
 }
@@ -61,13 +69,13 @@ export async function pull(db, { dir = defaultDir(), prune = false } = {}) {
   const target = resolve(dir)
   await mkdir(target, { recursive: true })
 
-  const folders = new Map()
   // Folder names are needed for the path, and listNotes already resolves them.
-  const listing = await listNotes(db, { limit: 200 })
+  const listing = await listNotes(db, { limit: LISTING_CAP })
   const notes = listing ? listing.split('\n').map((line) => line.split('\t')) : []
 
   const manifest = await readManifest(target)
   const nextManifest = { version: 1, files: {} }
+  const pruned = []
   let written = 0
 
   for (const [short, title, , folderName] of notes) {
@@ -79,20 +87,40 @@ export async function pull(db, { dir = defaultDir(), prune = false } = {}) {
 
     await mkdir(dirname(full), { recursive: true })
     await writeFile(full, note.body)
-    nextManifest.files[file] = { id: note.id, etag: note.etag, path: file }
+    // Record the mtime the file has just after writing it: `push` uses it to
+    // skip files nobody touched, so pulling and pushing again costs no writes.
+    const info = await stat(full)
+    nextManifest.files[file] = { id: note.id, etag: note.etag, path: file, mtime: info.mtimeMs }
     written++
   }
 
-  // Keep entries for notes that were not listed (shared with the agent later).
+  // Keep entries for notes that were not listed (shared with the agent later),
+  // unless `--prune` says the note is gone from the cloud. A truncated listing
+  // never prunes: those files may belong to notes past the cap.
+  const complete = notes.length < LISTING_CAP
   for (const [file, entry] of Object.entries(manifest.files ?? {})) {
-    if (!nextManifest.files[file]) {
-      if (prune) continue
+    if (nextManifest.files[file]) continue
+    if (!prune || !complete) {
+      nextManifest.files[file] = entry
+      continue
+    }
+    // The manifest is a file on disk: never follow a path out of the vault.
+    const full = resolve(target, file)
+    if (full === target || !full.startsWith(`${target}${sep}`)) {
+      nextManifest.files[file] = entry
+      continue
+    }
+    try {
+      await rm(full, { force: true })
+      pruned.push(file)
+    } catch {
+      // A file we cannot delete is not a file we forget: keep its entry.
       nextManifest.files[file] = entry
     }
   }
 
   await writeManifest(target, nextManifest)
-  return { written, dir: target, folders: folders.size }
+  return { written, pruned, dir: target, pruneSkipped: prune && !complete }
 }
 
 /** Disk → cloud. Only files the agent can already see are pushed. */

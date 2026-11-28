@@ -346,10 +346,11 @@ async function writeNoteBody(db, note, markdown) {
 /** Raw markdown only; the etag is returned separately so it never pollutes the body. */
 export async function readNote(db, ref, { maxBytes = 0 } = {}) {
   const doc = await resolveNote(db, ref)
-  let body = await readNoteBody(db, doc)
+  const full = await readNoteBody(db, doc)
+  let body = full
   let truncated = false
-  if (maxBytes && body.length > maxBytes) {
-    body = `${body.slice(0, maxBytes)}\n…[truncado ${body.length - maxBytes} bytes]`
+  if (maxBytes && full.length > maxBytes) {
+    body = `${full.slice(0, maxBytes)}\n…[truncado ${full.length - maxBytes} bytes]`
     truncated = true
   }
   return {
@@ -357,8 +358,10 @@ export async function readNote(db, ref, { maxBytes = 0 } = {}) {
     title: doc.data.title ?? '',
     kind: isCanvasDoc(doc) ? 'canvas' : 'note',
     body,
-    // The etag covers the body, which no longer lives on the note document.
-    etag: etagOf({ markdown: body, version: doc.data.version ?? 0 }),
+    // The etag always covers the full body, which no longer lives on the note
+    // document. A truncated read still yields a usable etag, so `cat
+    // --max-bytes --etag` followed by `patch --etag` is not a false conflict.
+    etag: etagOf({ markdown: full, version: doc.data.version ?? 0 }),
     truncated,
   }
 }
@@ -370,7 +373,7 @@ export async function patchNote(db, ref, edits, { etag, replaceAll = false } = {
   const doc = await resolveNote(db, ref)
   if (isCanvasDoc(doc)) {
     throw new AgentError(
-      'esa nota es un canvas: usá `write` con el JSON completo o editala en la app',
+      'esa nota es un canvas: editala en la app, o bajala con `vault pull`, cambiala y subila con `vault push`',
       'E_CANVAS'
     )
   }
@@ -389,7 +392,7 @@ export async function patchNote(db, ref, edits, { etag, replaceAll = false } = {
     if (!find) throw new AgentError('edición sin "find"', 'E_USAGE')
 
     const first = next.indexOf(find)
-    if (first === -1) throw new AgentError(`no encontré: ${JSON.stringify(find.slice(0, 60))}`, 'E_NO_MATCH')
+    if (first === -1) throw new AgentError(`no encontré: ${JSON.stringify(find.slice(0, 60))}`, 'E_NOT_FOUND')
 
     if (replaceAll) {
       next = next.split(find).join(replace)

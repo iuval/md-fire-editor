@@ -11,10 +11,12 @@
 // comparte con la app de escritorio, así que un login sirve para las dos.
 
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
 
 const CONFIG_DIR = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'firemd')
@@ -46,10 +48,41 @@ function handshakeOrigins() {
 }
 
 
+/**
+ * Public Firebase web key, read from the `.env` Vite uses for the app.
+ *
+ * The CLI ships inside the repo and `firemd login` runs before any build, so
+ * asking the user to export the key would make the documented first step fail.
+ * The key is public (it ships in the bundle) and restricted by referrer, so
+ * falling back to the file is safe. Without the file (a copy of the CLI outside
+ * the repo) the error still names the variable to set.
+ */
+function dotEnvKey() {
+  const here = dirname(fileURLToPath(import.meta.url))
+  for (const dir of [process.cwd(), join(here, '..')]) {
+    const path = join(dir, '.env')
+    if (!existsSync(path)) continue
+    try {
+      const match = /^FIREMD_API_KEY=(.*)$/m.exec(readFileSync(path, 'utf8'))
+      const value = match?.[1]?.trim().replace(/^["']|["']$/g, '')
+      if (value) return value
+    } catch {
+      // Unreadable: try the next location.
+    }
+  }
+  return null
+}
+
+/** `FIREMD_API_KEY` wins, even when set to an empty value (tests rely on that). */
 export function apiKey() {
-  const key = process.env.FIREMD_API_KEY
-  if (!key) throw new Error('falta FIREMD_API_KEY (o usá el .env del repo)')
-  return key
+  if ('FIREMD_API_KEY' in process.env) {
+    const key = process.env.FIREMD_API_KEY
+    if (key) return key
+    throw new Error('falta FIREMD_API_KEY (o usá el .env del repo)')
+  }
+  const fallback = dotEnvKey()
+  if (fallback) return fallback
+  throw new Error('falta FIREMD_API_KEY (o usá el .env del repo)')
 }
 
 function authBase() {
