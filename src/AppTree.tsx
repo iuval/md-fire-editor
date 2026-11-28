@@ -85,6 +85,7 @@ import {
 import { RenameTagDialog } from './components/RenameTagDialog'
 import { renameAgent } from './lib/agents'
 import {
+  formatBytes,
   recordUsage,
   setStorageUsage,
   subscribeCredits,
@@ -92,13 +93,15 @@ import {
   type Credits,
   type UsageTotals,
 } from './lib/usage'
+import { FREE_TIER } from './lib/quota'
 import { requestTopUp } from './lib/credits'
 import { subscribeAllowance, type ServerAllowance } from './lib/allowance'
 import { proxyEnabled, startCheckout } from './lib/proxy'
 import { GuestDraftDialog } from './components/GuestDraftDialog'
+import { SignInRequiredDialog } from './components/SignInRequiredDialog'
 import { clearGuestDraft, readGuestDraft, isMigratable, guestDraftTitle, type GuestDraft } from './lib/guestDraft'
 import { migrateGuestDraft } from './lib/guestMigration'
-import { shouldShowGuestView } from './lib/guestMode'
+import { gatedAction, shouldShowGuestView, type GatedAction } from './lib/guestMode'
 import { flushGuestEvents } from './lib/guestAnalytics'
 import {
   LOCAL_UID,
@@ -108,7 +111,7 @@ import {
   seedLocalNote,
   setLocalMode,
 } from './lib/localStore'
-import { plural, useT } from './i18n/index.ts'
+import { localeTag, plural, useT } from './i18n/index.ts'
 import type { ProviderStatus, SyncStats } from './lib/collab/provider'
 import {
   createFolder,
@@ -184,6 +187,7 @@ type Dialog =
   | { kind: 'folder-tags'; folderId: string }
   | { kind: 'sort'; folderId: string }
   | { kind: 'rename-tag' }
+  | { kind: 'sign-in-required'; action: GatedAction }
 
 function noteFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('note')
@@ -786,7 +790,27 @@ function AppTree() {
     setGuestSaveError(null)
   }, [])
 
+  /**
+   * Import and export move a whole vault through the server, so a visitor gets
+   * the explanation and the sign-in button instead of an action that cannot run.
+   * Returns false when the action was refused.
+   */
+  const allowImportExport = useCallback(
+    (action: GatedAction) => {
+      const blocked = gatedAction(Boolean(user), action)
+      if (blocked) setDialog({ kind: 'sign-in-required', action: blocked })
+      return blocked === null
+    },
+    [user]
+  )
+
+  /** The file picker only opens for a session: no orphan dialog after choosing. */
+  const requestImport = useCallback(() => {
+    if (allowImportExport('import')) importRef.current?.click()
+  }, [allowImportExport])
+
   const handleExportAll = useCallback(async () => {
+    if (!allowImportExport('export')) return
     if (notes.length === 0) return
     // The list carries no bodies: an export reads them once, at export time.
     setNotice(`Preparando ${notes.length} notas…`)
@@ -803,10 +827,11 @@ function AppTree() {
     } catch {
       setNotice(t('notice.exportFailed'))
     }
-  }, [notes, folders, t, user?.uid])
+  }, [notes, folders, t, user, allowImportExport])
 
   const handleExportNote = useCallback(
     async (note: Note) => {
+      if (!allowImportExport('export')) return
       // A row can export a note that was never opened, and only open notes keep
       // their body in the workspace list: read the one we are about to write.
       let markdown = note.markdown ?? ''
@@ -823,12 +848,15 @@ function AppTree() {
       download(noteToMarkdown({ ...note, markdown }), `${safeFileName(note.title)}.md`, 'text/markdown')
       track('export', user?.uid, { kind: 'md' })
     },
-    [user?.uid]
+    [user, allowImportExport]
   )
 
   const handleImportFiles = useCallback(
     async (files: FileList | null) => {
-      if (!files || !uid) return
+      if (!files) return
+      // The input is always in the DOM: the guard belongs here too, not only on
+      // the buttons that open the picker.
+      if (!allowImportExport('import')) return
       const list = Array.from(files)
       // Keyed by lower-case path: the props array does not contain folders created
       // during this import, so the cache is the source of truth (this used to
@@ -950,7 +978,7 @@ function AppTree() {
       )
       if (first) selectNote(first)
     },
-    [addFolder, folders, foldersById, rootSort, selectNote, t, uid]
+    [addFolder, allowImportExport, folders, foldersById, rootSort, selectNote, t, uid]
   )
 
   const focusPane = useCallback((paneId: string) => {
@@ -1761,9 +1789,9 @@ function AppTree() {
 
   /**
    * Everything the gear opens, as one panel: the account first, then the
-   * preferences that used to be separate dialogs. A visitor gets the same
-   * export, import, order and appearance as anyone else — those work on the
-   * local store — and the server-backed sections are simply not there.
+   * preferences that used to be separate dialogs. A visitor gets order and
+   * appearance — those work on the local store — while usage and agents are not
+   * there and the vault section offers the sign-in that import and export need.
    */
   // Built only while the panel is open: the usage section reads live
   // diagnostics, which are not worth collecting for a closed dialog.
@@ -1906,12 +1934,38 @@ function AppTree() {
       content: (
         <div className="settings-section">
           <p className="hint">{t('settings.vault.hint')}</p>
-          <button className="btn" onClick={() => void handleExportAll()}>
-            <Download size={14} /> {t('settings.vault.export')}
-          </button>
-          <button className="btn ghost" onClick={() => importRef.current?.click()}>
-            <Upload size={14} /> {t('settings.vault.import')}
-          </button>
+          {guest ? (
+            // The vault lives on the server: without a session there is nothing
+            // to export and nowhere to import to, so the section explains the
+            // free account instead of offering two dead buttons.
+            <>
+              <p className="hint">{t('gate.body')}</p>
+              <p className="hint">
+                {t('gate.freeQuota', {
+                  storage: formatBytes(FREE_TIER.storageBytes),
+                  ops: FREE_TIER.opsPerDay.toLocaleString(localeTag()),
+                })}
+              </p>
+              <button
+                className="btn"
+                onClick={() => {
+                  setDialog({ kind: 'none' })
+                  void doGoogleSignIn()
+                }}
+              >
+                <LogIn size={14} /> {t('auth.signIn')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn" onClick={() => void handleExportAll()}>
+                <Download size={14} /> {t('settings.vault.export')}
+              </button>
+              <button className="btn ghost" onClick={requestImport}>
+                <Upload size={14} /> {t('settings.vault.import')}
+              </button>
+            </>
+          )}
         </div>
       ),
     },
@@ -2100,7 +2154,7 @@ function AppTree() {
                         canSplit: splitAllowed,
                       } satisfies PaneTabDrop)
                 }
-                onImport={() => importRef.current?.click()}
+                onImport={requestImport}
                 emptyWorkspace={notes.length === 0}
                 {...splitActions(pane.id)}
                 onTagClick={(tag) =>
@@ -2261,6 +2315,17 @@ function AppTree() {
           current={selectedTags[0] ?? ''}
           knownTags={tagTree.map((node) => node.display)}
           onRename={(from, to) => void handleRenameTag(from, to)}
+          onClose={() => setDialog({ kind: 'none' })}
+        />
+      )}
+
+      {dialog.kind === 'sign-in-required' && (
+        <SignInRequiredDialog
+          action={dialog.action}
+          onSignIn={() => {
+            setDialog({ kind: 'none' })
+            void doGoogleSignIn()
+          }}
           onClose={() => setDialog({ kind: 'none' })}
         />
       )}

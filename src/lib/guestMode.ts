@@ -14,3 +14,19 @@ export interface GuestViewContext {
 export function shouldShowGuestView({ hasUser, hasSharedNote }: GuestViewContext): boolean {
   return !hasUser && !hasSharedNote
 }
+
+/** The two actions that move a whole vault through the server. */
+export type GatedAction = 'import' | 'export'
+
+/**
+ * Import and export read and write the vault through the server, so a visitor
+ * with only a local store cannot run them. The rule lives here, next to the
+ * other visitor decision, so the three entry points (settings, empty pane, note
+ * menu) cannot disagree about it.
+ *
+ * Returns the action that must be refused, or `null` when the session may go
+ * ahead.
+ */
+export function gatedAction(hasUser: boolean, action: GatedAction): GatedAction | null {
+  return hasUser ? null : action
+}

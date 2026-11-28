@@ -689,7 +689,7 @@ export const en = {
       '- **Collaboration**: two people type in the same paragraph without stepping on each other (CRDT). Cursors and selections are shared.\n' +
       '- **Folders and permissions**: Owner, Can edit, Read only — per folder and per note. Revoking access takes effect immediately.\n' +
       '- **Agents, on your terms**: `firemd ls`, `firemd cat`, `firemd patch --etag …` and an MCP server, with exactly the permissions you grant.\n' +
-      '- **Portable**: your Markdown stays Markdown. Headings, lists, tables, code blocks, properties. Export the vault whenever you want.\n\n' +
+      '- **Portable**: your Markdown stays Markdown. Headings, lists, tables, code blocks, properties. Export the vault whenever you want, once you sign in (it is free).\n\n' +
       '**Who it is for**\n\n' +
       'People who already write in Markdown, small teams sharing a notes folder, and ' +
       'anyone who wants an agent to work on their notes without handing over an ' +
@@ -717,5 +717,14 @@ export const en = {
     saved: 'Draft saved in your account.',
     saveFailed: 'I could not save the draft. Try again.',
     localBadge: 'Local',
+  },
+  gate: {
+    importTitle: 'Sign in to import your notes',
+    exportTitle: 'Sign in to export your notes',
+    body:
+      'Importing and exporting move a whole vault through the server, so they need an account. Signing in with Google is free, takes one click and asks for no card.',
+    freeQuota:
+      'The free quota is generous: {storage} of storage and {ops} actions a day, with no subscription.',
+    notNow: 'Not now',
   },
 } as const
