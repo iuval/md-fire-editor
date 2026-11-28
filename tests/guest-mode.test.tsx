@@ -26,6 +26,20 @@ describe('shouldShowGuestView', () => {
   it('never shows the visitor frame inside a session', () => {
     expect(shouldShowGuestView({ hasUser: true, hasSharedNote: false })).toBe(false)
   })
+
+  /**
+   * Regression: `user` is null until the persisted session resolves. Treating
+   * that frame as a visitor seeded the tour note and an empty note on every
+   * reload, and the migration that runs when `user` arrives copied both into
+   * the account — two new notes per page load.
+   */
+  it('waits for the session before showing the visitor frame', () => {
+    expect(shouldShowGuestView({ hasUser: false, hasSharedNote: false, authLoading: true })).toBe(false)
+  })
+
+  it('shows the visitor frame once the session resolved without a user', () => {
+    expect(shouldShowGuestView({ hasUser: false, hasSharedNote: false, authLoading: false })).toBe(true)
+  })
 })
 
 describe('the note a visitor finds', () => {

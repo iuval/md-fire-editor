@@ -41,6 +41,7 @@ import type { CanvasFileRef } from './lib/canvas/files'
 import { track } from './lib/analytics'
 import { currentBrowser, embeddedBrowserHint } from './lib/browser'
 import { memoryReport, pendingBodies, storageEstimate, type MemoryReport } from './lib/diagnostics'
+import { isPermissionError } from './lib/errors'
 import { buildTagTree, extractTags, matchesTagFilter, parseTagInput } from './lib/tags'
 import { flattenFolders, folderPath, sharedFolderOf } from './lib/folders'
 import { applyOrder, setFolderSort, setRootSort, subscribeUserSettings } from './lib/notes'
@@ -73,6 +74,7 @@ import {
   moveTabToNewPane,
   moveTabToPane,
   openTab,
+  pruneUnknownNotes,
   replaceActiveTab,
   sanitizeLayout,
   setActiveTab,
@@ -266,10 +268,24 @@ function AppTree() {
    * session, with localStorage instead of Firestore. A shared-note link still
    * needs a session, so the auth wall stays for that case only.
    */
-  const guest = !user && shouldShowGuestView({ hasUser: false, hasSharedNote: noteFromUrl() !== null })
+  const guest = !user &&
+    shouldShowGuestView({
+      hasUser: false,
+      hasSharedNote: noteFromUrl() !== null,
+      // `user` is null until the persisted session resolves; that frame is not
+      // a visitor (see GuestViewContext.authLoading).
+      authLoading,
+    })
   const uid = user?.uid ?? LOCAL_UID
   /** The uid the workspace subscribes to: local store for a visitor. */
   const workspaceUid = guest ? LOCAL_UID : user?.uid
+  /**
+   * Who to subscribe as, or `null` while the session is still being read.
+   * Without the null, mount-time effects ran one frame as the visitor's
+   * `settings/local` document — a Firestore read the rules then refused — and
+   * paid twice for the open notes once the real uid arrived.
+   */
+  const sessionUid = guest ? LOCAL_UID : (user?.uid ?? null)
   /**
    * Who the tree renders for. A visitor is a real session as far as the shell is
    * concerned: same sidebar, same tabs, same panes — only the transport differs.
@@ -280,6 +296,7 @@ function AppTree() {
     notes,
     folders,
     loading: dataLoading,
+    listed: listLoaded,
     addNote,
     addFolder,
     addOptimisticFolder,
@@ -306,6 +323,15 @@ function AppTree() {
   /** Bodies of the open notes only: the list never downloads them. */
   const [bodies, setBodies] = useState<Record<string, string>>({})
   const [noteErrors, setNoteErrors] = useState<Record<string, string>>({})
+  /**
+   * A note read can fail because the note is gone (the rules refuse reads on a
+   * missing document). Showing Firestore's own sentence about permissions
+   * there told the person nothing they could act on.
+   */
+  const noteErrorMessage = useCallback(
+    (message: string) => (isPermissionError(message) ? t('app.noAccess') : message),
+    [t]
+  )
   /**
    * Manual moves shown before the server confirms them. A reorder is a write plus
    * a round trip; the row used to sit still until the snapshot came back.
@@ -511,9 +537,9 @@ function AppTree() {
   }, [])
 
   useEffect(() => {
-    if (!uid) return
-    return subscribeUserSettings(uid, (settings) => setRootSortState(settings.rootSort))
-  }, [uid])
+    if (!sessionUid) return
+    return subscribeUserSettings(sessionUid, (settings) => setRootSortState(settings.rootSort))
+  }, [sessionUid])
 
   // Usage and credits are only read by the usage dialog: subscribe when it
   // opens instead of using two of the startup listeners.
@@ -623,7 +649,7 @@ function AppTree() {
   /** Every open note id, including the ones still being created. */
   const allOpenIdsKey = activeNoteIds(layout).join('|')
   useEffect(() => {
-    if (!uid) {
+    if (!sessionUid) {
       setBodies({})
       setNotesById({})
       setNoteErrors({})
@@ -647,11 +673,11 @@ function AppTree() {
             return next
           })
         },
-        (message) => setNoteErrors((prev) => ({ ...prev, [id]: message }))
+        (message) => setNoteErrors((prev) => ({ ...prev, [id]: noteErrorMessage(message) }))
       )
     )
     return () => offs.forEach((off) => off())
-  }, [openIdsKey, allOpenIdsKey, uid])
+  }, [openIdsKey, allOpenIdsKey, sessionUid, noteErrorMessage])
 
   /**
    * A note the list has never seen — a `?note=` deep link, or one just created
@@ -664,7 +690,7 @@ function AppTree() {
   /** Drafts of notes still being written are pruned by their own lifetime. */
   const pendingKey = Array.from(pendingNotes).join('|')
   useEffect(() => {
-    if (!uid) return
+    if (!sessionUid) return
     const ids = orphanIdsKey ? orphanIdsKey.split('|') : []
     const pendingIds = pendingKey ? pendingKey.split('|') : []
     setNotesById((prev) => keepIds(prev, [...ids, ...pendingIds]))
@@ -687,11 +713,45 @@ function AppTree() {
             return id in prev ? prev : { ...prev, [id]: t('app.noAccess') }
           })
         },
-        (message) => setNoteErrors((prev) => ({ ...prev, [id]: message }))
+        (message) => setNoteErrors((prev) => ({ ...prev, [id]: noteErrorMessage(message) }))
       )
     )
     return () => offs.forEach((off) => off())
-  }, [orphanIdsKey, pendingKey, t, uid])
+  }, [orphanIdsKey, pendingKey, noteErrorMessage, t, sessionUid])
+
+  /**
+   * Tabs restored from `localStorage` can name notes that no longer exist —
+   * deleted from another device, or from an account that was wiped. Once the
+   * workspace list has loaded it is the authority: a tab whose note is gone is
+   * closed, so panes stop subscribing to documents the rules refuse to read and
+   * a note deleted on another device does not leave a dead tab behind. A
+   * `?note=` link and notes still being created are kept.
+   */
+  useEffect(() => {
+    // `listed` is the point where the workspace list is authoritative: before
+    // it, `notes` is empty for a frame (no session yet) and pruning would throw
+    // away a perfectly good layout.
+    if (guest || !listLoaded) return
+    const known = new Set(notes.map((note) => note.id))
+    // Notes the list cannot know about yet: still being created, or opened from
+    // a `?note=` link to somebody else's document.
+    const keep = Array.from(pendingNotes)
+    const linked = noteFromUrl()
+    if (linked) keep.push(linked)
+    setWorkspace((ws) => {
+      const layout = pruneUnknownNotes(ws.layout, known, keep)
+      if (layout === ws.layout) return ws
+      // Nothing survived: one empty pane. The effect below opens the first note
+      // of the workspace in it, which is where a first visit lands too.
+      if (!layout) {
+        const paneId = newId('pane')
+        return { layout: singlePane(paneId, null, newId('tab')), focusedPaneId: paneId }
+      }
+      const panes = listPanes(layout)
+      const focused = panes.find((pane) => pane.id === ws.focusedPaneId)?.id ?? panes[0].id
+      return { layout, focusedPaneId: focused }
+    })
+  }, [guest, listLoaded, notes, pendingNotes])
 
   useEffect(() => {
     setPresence([])

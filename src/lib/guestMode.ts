@@ -9,10 +9,22 @@
 export interface GuestViewContext {
   hasUser: boolean
   hasSharedNote: boolean
+  /**
+   * `true` while the persisted session is still being read. The visitor frame
+   * must wait for the answer: `user` is null during that frame, and treating a
+   * pending session as a visitor seeded the tour note (plus an empty one) into
+   * the local store on every reload — which the sign-in migration then copied
+   * into the account, two notes per page load.
+   */
+  authLoading?: boolean
 }
 
-export function shouldShowGuestView({ hasUser, hasSharedNote }: GuestViewContext): boolean {
-  return !hasUser && !hasSharedNote
+export function shouldShowGuestView({
+  hasUser,
+  hasSharedNote,
+  authLoading = false,
+}: GuestViewContext): boolean {
+  return !authLoading && !hasUser && !hasSharedNote
 }
 
 /** The two actions that move a whole vault through the server. */

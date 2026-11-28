@@ -106,6 +106,13 @@ export function useWorkspace(uid: string | undefined) {
    */
   const [pendingFolders, setPendingFolders] = useState<Folder[]>([])
   const [loading, setLoading] = useState(true)
+  /**
+   * The uid whose note list has actually arrived. `loading` is also false in
+   * frames where there is no session yet (and `notes` is therefore empty);
+   * anything that treats the list as the authority on which notes exist — the
+   * layout prune — needs the stronger signal.
+   */
+  const [listedUid, setListedUid] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -115,6 +122,8 @@ export function useWorkspace(uid: string | undefined) {
       setNotes([])
       setFolders([])
       setLoading(false)
+      // `listed` compares against the uid, so it is already false here: no need
+      // to clear a state that only ever describes the current uid.
       return
     }
 
@@ -130,6 +139,7 @@ export function useWorkspace(uid: string | undefined) {
       (next) => {
         notesReady = true
         setNotes(next)
+        setListedUid(uid)
         setError(null)
         settle()
       },
@@ -250,6 +260,8 @@ export function useWorkspace(uid: string | undefined) {
     notes,
     folders: visibleFolders,
     loading,
+    /** True once the note list for this uid has been delivered. */
+    listed: Boolean(uid) && listedUid === uid,
     error,
     addNote,
     addFolder,
