@@ -26,10 +26,23 @@ export interface AwarenessUser extends CollabUser {
 //
 // The heartbeat sets how long a closed tab keeps a ghost caret on screen, so it
 // is a UX number as much as a cost one: one beat of 10 s plus margin bounds the
-// ghost at 25 s instead of 50 s, at the price of 6 writes a minute instead of 3.
-const HEARTBEAT_MS = 10_000
+// ghost at 25 s instead of 50 s.
+//
+// That price is only worth paying when somebody can see the caret. A solo
+// session used to write six presence documents a minute that no one ever read
+// (the listener skips your own entry), so the beat follows the audience: fast
+// while another person is in the document, slow otherwise.
+const HEARTBEAT_PEERS_MS = 10_000
+const HEARTBEAT_ALONE_MS = 60_000
 const WRITE_THROTTLE_MS = 1_200
 const STALE_AFTER_MS = 25_000
+
+/** How often to say where this caret is, given how many other people can see it. */
+export function heartbeatPeriod(peers: number): number {
+  return peers > 0 ? HEARTBEAT_PEERS_MS : HEARTBEAT_ALONE_MS
+}
+
+export { HEARTBEAT_ALONE_MS, HEARTBEAT_PEERS_MS }
 
 /**
  * `y-protocols` Awareness-compatible object whose transport is a Firestore
@@ -55,6 +68,8 @@ export class FirestoreAwareness {
   private lastSent = ''
   private lastSentAt = 0
   private hidden = false
+  /** Other people currently in this document; 0 means nobody reads our caret. */
+  private peers = 0
   private onVisibility = () => {
     this.hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
     if (!this.hidden) this.scheduleWrite()
@@ -118,6 +133,15 @@ export class FirestoreAwareness {
         this.states = nextStates
         this.users = nextUsers
         if (this.localState) this.states.set(this.clientID, this.localState)
+        // A new audience changes how often the caret is worth writing: the
+        // first peer switches the beat to the fast one and announces us at
+        // once, so they do not wait a minute for a caret that just arrived.
+        const hadPeers = this.peers > 0
+        this.peers = nextUsers.size
+        if (this.peers > 0 !== hadPeers) {
+          this.restartHeartbeat()
+          if (this.peers > 0) void this.write({ force: true })
+        }
         this.emitUpdate()
         this.userListeners.forEach((l) => l(this.getUsers()))
       },
@@ -131,8 +155,15 @@ export class FirestoreAwareness {
       this.hidden = document.visibilityState === 'hidden'
     }
 
-    this.heartbeat = setInterval(() => void this.write({ force: true }), HEARTBEAT_MS)
+    this.heartbeat = setInterval(() => void this.write({ force: true }), heartbeatPeriod(this.peers))
     void this.write({ force: true })
+  }
+
+  /** Re-arms the beat for the current audience. */
+  private restartHeartbeat(): void {
+    if (this.destroyed) return
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    this.heartbeat = setInterval(() => void this.write({ force: true }), heartbeatPeriod(this.peers))
   }
 
   getUsers(): AwarenessUser[] {
@@ -214,8 +245,9 @@ export class FirestoreAwareness {
 
     const cursor = (this.localState.cursor ?? {}) as { anchor?: unknown; head?: unknown }
     const payload = `${jsonToBase64(cursor.anchor ?? null)}|${jsonToBase64(cursor.head ?? null)}`
-    // Identical caret + recent heartbeat means there is nothing new to say.
-    if (!force && payload === this.lastSent && Date.now() - this.lastSentAt < HEARTBEAT_MS) return
+    // Identical caret + a beat that has not come due means nothing new to say.
+    if (!force && payload === this.lastSent && Date.now() - this.lastSentAt < heartbeatPeriod(this.peers))
+      return
 
     try {
       await setDoc(doc(this.fs, 'notes', this.noteId, 'presence', this.uid), {

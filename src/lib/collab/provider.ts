@@ -119,6 +119,8 @@ export class FirestoreYjsProvider {
    */
   private appliedIds = new Set<string>()
   private logBytes = 0
+  /** The v1 `collab/state` document was already asked for (or is not needed). */
+  private legacyChecked = false
   private maxJid = 0
   private nextJid = 1
   private lastCompactAt = Date.now()
@@ -206,6 +208,11 @@ export class FirestoreYjsProvider {
       onSnapshot(
         manifestRef,
         (snap) => {
+          // A note with no manifest is either brand new or from the v1 schema,
+          // which kept its compacted state in `collab/state`. Asking for that
+          // document on every note open was one wasted read per note; it is
+          // now paid only where it can exist.
+          if (!snap.exists()) void this.applyLegacyState()
           const data = snap.data()
           if (data?.jid && typeof data.jid === 'number') {
             this.maxJid = Math.max(this.maxJid, data.jid)
@@ -223,8 +230,6 @@ export class FirestoreYjsProvider {
     // No orderBy: Yjs updates are order independent, and documents written by
     // the v1 provider have no `jid` field — they must still be replayed.
     const blocksQuery = query(collection(this.fs, 'notes', this.noteId, 'updates'))
-    // v1 notes kept their compacted state in `collab/state`: apply it once.
-    void this.applyLegacyState()
 
     this.unsubs.push(
       onSnapshot(
@@ -419,9 +424,10 @@ export class FirestoreYjsProvider {
     this.stats.bytesApplied += update.byteLength
   }
 
-  /** v1 notes kept their compacted state in `collab/state`. */
+  /** v1 notes kept their compacted state in `collab/state`. Asked once. */
   private async applyLegacyState(): Promise<void> {
-    if (!this.fs) return
+    if (!this.fs || this.legacyChecked) return
+    this.legacyChecked = true
     try {
       const snap = await getDoc(doc(this.fs, 'notes', this.noteId, 'collab', 'state'))
       const state = snap.data()?.state

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { base64ToBytes, base64ToJson, bytesToBase64, jsonToBase64 } from '../src/lib/collab/encoding'
+import { HEARTBEAT_ALONE_MS, HEARTBEAT_PEERS_MS, heartbeatPeriod } from '../src/lib/collab/awareness'
 import {
   canReadAcl,
   canWriteAcl,
@@ -179,5 +180,27 @@ describe('folder inheritance', () => {
     expect(note.aclSource).toBe('own')
     expect(note.folderId).toBeNull()
     expect(note.access).toBe('restricted')
+  })
+})
+
+/**
+ * Presence is a write per beat, per open note, and nobody reads it when there
+ * is nobody else in the document. A solo session used to pay 6 writes a minute
+ * for a caret no one could see; with peers present the faster beat stays.
+ */
+describe('presence heartbeat', () => {
+  it('beats slowly when the document has no other reader', () => {
+    expect(heartbeatPeriod(0)).toBe(HEARTBEAT_ALONE_MS)
+    expect(HEARTBEAT_ALONE_MS).toBeGreaterThanOrEqual(60_000)
+  })
+
+  it('beats fast as soon as somebody else is in the document', () => {
+    expect(heartbeatPeriod(1)).toBe(HEARTBEAT_PEERS_MS)
+    expect(heartbeatPeriod(4)).toBe(HEARTBEAT_PEERS_MS)
+  })
+
+  it('keeps the ghost-caret window bounded while sharing', () => {
+    // One beat plus margin: a closed tab's caret disappears within seconds.
+    expect(HEARTBEAT_PEERS_MS).toBeLessThanOrEqual(10_000)
   })
 })
