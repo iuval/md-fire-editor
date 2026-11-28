@@ -71,6 +71,7 @@ export const en = {
     noteDeleteFailed: 'Could not delete the note. Check the connection.',
     noteRenameForbidden: 'You do not have permission to rename this note.',
     noteRenameFailed: 'Could not rename the note. Check the connection.',
+    importProgress: 'Importing {done} of {total} notes',
     importDone: 'Imported {count} notes.',
     importDoneSkipped: 'Imported {count} notes. Skipped: {details}.',
     importSkippedSystem: '{count} macOS system files',

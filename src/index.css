@@ -1556,6 +1556,65 @@ body.tab-dragging .pane-drop {
   color: light-dark(var(--color-muted), var(--color-muted-dark));
 }
 
+/* ---------- import progress ---------- */
+
+/* A vault import is a few hundred server writes, so it reports a total instead
+   of a spinner. Two places wear it: the vault tab that starts it, and a card
+   over the workspace when the import began with no popup open. */
+.import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Below menus (60) and dialogs (55), above the mobile formatting bar (30): the
+   popup is where an import starts, so this is the fallback, not the default. */
+.import-progress--floating {
+  position: fixed;
+  z-index: 45;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+  border-radius: 10px;
+  background: light-dark(var(--color-bg), var(--color-bg-2-dark));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+
+.import-progress-label {
+  font-size: 12px;
+  /* The count changes on every note: tabular figures stop the card twitching. */
+  font-variant-numeric: tabular-nums;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
+
+.import-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: light-dark(var(--color-bg-3), var(--color-bg-3-dark));
+}
+
+.import-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  /* No text sits on the fill, so it takes the plain accent pair: the
+     `accent-solid` values exist to carry white text and are only 1.9:1 against
+     the dark track, too weak to read as a bar. */
+  background: light-dark(var(--color-accent), var(--color-accent-dark));
+  transition: width 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress-fill {
+    transition: none;
+  }
+}
+
 /* ---------- share panel ---------- */
 
 .share {
@@ -2385,6 +2444,38 @@ body.tab-dragging .pane-drop {
 
 .agent-anon {
   margin-top: 4px;
+}
+
+/* The handoff prompt: visible, selectable, one copy button. */
+.agent-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+  background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
+}
+
+.agent-prompt-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: light-dark(var(--color-text), var(--color-text-dark));
+}
+
+.agent-prompt-text {
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 6px;
+  border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+  background: light-dark(var(--color-bg), var(--color-bg-2-dark));
+  color: light-dark(var(--color-text), var(--color-text-dark));
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .agent-anon > summary {

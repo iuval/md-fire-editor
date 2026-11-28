@@ -45,6 +45,7 @@ import { NotePanels } from '../src/components/NotePanels'
 import { CollaborativeEditor } from '../src/components/CollaborativeEditor'
 import { EditorToolbar } from '../src/components/EditorToolbar'
 import { ShareDialog } from '../src/components/ShareDialog'
+import { ImportProgress } from '../src/components/ImportProgress'
 import { SortDialog } from '../src/components/SortDialog'
 import { MoveDialog } from '../src/components/MoveDialog'
 import { InputDialog } from '../src/components/InputDialog'
@@ -710,6 +711,21 @@ function App() {
               { label: 'Borrar carpeta', icon: <Trash2 size={14} />, danger: true, separatorBefore: true, onSelect: () => {} },
             ]}
           />
+        </Shell>
+      )
+
+    case 'importing':
+      // A vault import runs over a live workspace: the bar has to be reviewable
+      // against the notes it is filling in, not on a bare page.
+      return (
+        <Shell
+          notes={notes}
+          activeId={activeNote.id}
+          expanded={allExpanded}
+          status={savingStatus}
+          presenceUsers={[]}
+        >
+          <ImportProgress done={137} total={412} />
         </Shell>
       )
 

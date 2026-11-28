@@ -21,6 +21,7 @@ const NotePane = lazy(() =>
 )
 import { ShareDialog } from './components/ShareDialog'
 import { MoveDialog } from './components/MoveDialog'
+import { ImportProgress } from './components/ImportProgress'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { InputDialog } from './components/InputDialog'
 import { AgentsPanel } from './components/AgentsPanel'
@@ -421,6 +422,8 @@ function AppTree() {
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [rootSort, setRootSortState] = useState<SortMode>(DEFAULT_SORT)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Notes written so far in the running import, and how many it plans to write. */
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
   const [usage, setUsage] = useState<UsageTotals | null>(null)
   const [credits, setCredits] = useState<Credits | null>(null)
   /** Cuota medida por el proxy; null hasta que el proxy escriba la del día. */
@@ -866,8 +869,11 @@ function AppTree() {
 
   /** The file picker only opens for a session: no orphan dialog after choosing. */
   const requestImport = useCallback(() => {
+    // One import at a time: the picker would queue a second run behind the one
+    // already writing notes.
+    if (importProgress) return
     if (allowImportExport('import')) importRef.current?.click()
-  }, [allowImportExport])
+  }, [allowImportExport, importProgress])
 
   const handleExportAll = useCallback(async () => {
     if (!allowImportExport('export')) return
@@ -914,6 +920,8 @@ function AppTree() {
   const handleImportFiles = useCallback(
     async (files: FileList | null) => {
       if (!files) return
+      // A run already in flight owns the counters both bars read.
+      if (importProgress) return
       // The input is always in the DOM: the guard belongs here too, not only on
       // the buttons that open the picker.
       if (!allowImportExport('import')) return
@@ -940,15 +948,22 @@ function AppTree() {
       let skippedJunk = 0
       let skippedLarge = 0
 
+      // The bar counts notes handed to the queue, not commits: a flush is up to
+      // 50 notes over one round trip, so counting writes would leave it still
+      // for most of a small vault. Published per note: the numbers are the
+      // point of the bar.
+      const progress = { done: 0, total: list.length }
+      const publishProgress = () =>
+        setImportProgress({ done: progress.done, total: progress.total })
+      publishProgress()
+
       // One write per note, committed in chunks: the create-then-content pair was
       // two round trips per note (1.000 of them for a 500-note vault).
       const queue: NewNoteInput[] = []
       const flush = async () => {
         if (queue.length === 0) return
         const pending = queue.splice(0, queue.length)
-        const { created, failed } = await importNotes(uid, pending, {
-          onProgress: (done) => setNotice(`Importando… ${imported + done} notas`),
-        })
+        const { created, failed } = await importNotes(uid, pending)
         imported += created.length
         if (failed > 0) failedNotes += failed
         if (!first && created.length > 0) first = created[0]
@@ -988,39 +1003,61 @@ function AppTree() {
           folder: folder ?? null,
           ...(kind === 'canvas' ? { kind } : {}),
         })
+        progress.done += 1
+        publishProgress()
         if (queue.length >= 50) await flush()
       }
 
-      for (const file of list) {
-        if (/\.zip$/i.test(file.name)) {
-          const zipBytes = new Uint8Array(await file.arrayBuffer())
-          // Two passes: the plan reads only the ZIP directory (paths and sizes),
-          // then the bodies stream one at a time. Inflating and decoding the
-          // whole vault up front held 2-3× its size while importing.
-          const plan = planVault(zipBytes)
-          for await (const entry of streamVaultNotes(zipBytes, plan)) {
-            await pushNote(entry.title, entry.markdown, entry.folder, entry.kind ?? 'note')
-          }
-          skippedAttachments += plan.skipped.filter((s) => s.reason === 'attachment').length
-          skippedJunk += plan.skipped.filter((s) => s.reason === 'junk').length
-          skippedLarge += plan.skipped.filter((s) => s.reason === 'too-large').length
-          continue
-        }
-
-        const text = await file.text()
-        if (/\.canvas$/i.test(file.name)) {
-          if (!looksLikeCanvas(text)) {
-            failedNotes++
+      // The bar goes away with a throw as much as with a success: a stuck
+      // progress card would outlive the run it describes.
+      try {
+        for (const file of list) {
+          if (/\.zip$/i.test(file.name)) {
+            const zipBytes = new Uint8Array(await file.arrayBuffer())
+            // Two passes: the plan reads only the ZIP directory (paths and sizes),
+            // then the bodies stream one at a time. Inflating and decoding the
+            // whole vault up front held 2-3× its size while importing.
+            const plan = planVault(zipBytes)
+            // The zip replaces its own file in the count: the plan knows how many
+            // notes it holds, so the bar has a total before the first write.
+            progress.total += plan.notes.length - 1
+            publishProgress()
+            let streamed = 0
+            for await (const entry of streamVaultNotes(zipBytes, plan)) {
+              await pushNote(entry.title, entry.markdown, entry.folder, entry.kind ?? 'note')
+              streamed += 1
+            }
+            // Notes the second pass dropped (AppleDouble bodies) are already in
+            // the total, so settle them instead of stopping one short.
+            progress.done += plan.notes.length - streamed
+            publishProgress()
+            skippedAttachments += plan.skipped.filter((s) => s.reason === 'attachment').length
+            skippedJunk += plan.skipped.filter((s) => s.reason === 'junk').length
+            skippedLarge += plan.skipped.filter((s) => s.reason === 'too-large').length
             continue
           }
-          await pushNote(file.name.replace(/\.canvas$/i, '').slice(0, 300), text, null, 'canvas')
-          continue
-        }
-        const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim()
-        await pushNote((heading || file.name.replace(/\.md$/i, '')).slice(0, 300), text, null)
-      }
 
-      await flush()
+          const text = await file.text()
+          if (/\.canvas$/i.test(file.name)) {
+            if (!looksLikeCanvas(text)) {
+              failedNotes++
+              // A file that never became a note still leaves the count, or the
+              // bar waits for it forever.
+              progress.done += 1
+              publishProgress()
+              continue
+            }
+            await pushNote(file.name.replace(/\.canvas$/i, '').slice(0, 300), text, null, 'canvas')
+            continue
+          }
+          const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim()
+          await pushNote((heading || file.name.replace(/\.md$/i, '')).slice(0, 300), text, null)
+        }
+
+        await flush()
+      } finally {
+        setImportProgress(null)
+      }
       track('import', uid, { count: imported })
       const details: string[] = []
       if (skippedJunk > 0)
@@ -1038,7 +1075,7 @@ function AppTree() {
       )
       if (first) selectNote(first)
     },
-    [addFolder, allowImportExport, folders, foldersById, rootSort, selectNote, t, uid]
+    [addFolder, allowImportExport, folders, foldersById, importProgress, rootSort, selectNote, t, uid]
   )
 
   const focusPane = useCallback((paneId: string) => {
@@ -2016,6 +2053,10 @@ function AppTree() {
                 <LogIn size={14} /> {t('auth.signIn')}
               </button>
             </>
+          ) : importProgress ? (
+            // The import runs inside the popup that started it: the buttons go
+            // away with it, so a second run cannot be started over the first.
+            <ImportProgress done={importProgress.done} total={importProgress.total} variant="inline" />
           ) : (
             <>
               <button className="btn" onClick={() => void handleExportAll()}>
@@ -2232,6 +2273,13 @@ function AppTree() {
         />
         </Suspense>
       </main>
+
+      {/* Over the workspace only when no popup owns the run: the vault tab of
+          the settings popup shows the same bar inside itself, and this card
+          would land under the scrim. */}
+      {importProgress && dialog.kind !== 'settings' && (
+        <ImportProgress done={importProgress.done} total={importProgress.total} />
+      )}
 
       {noteMenu && noteMenuItems.length > 0 && (
         <Menu
