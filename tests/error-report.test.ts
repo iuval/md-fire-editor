@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createErrorBudget, describeError, MAX_ERROR_REPORTS } from '../src/lib/errors'
+import { createErrorBudget, describeError, isPermissionError, MAX_ERROR_REPORTS } from '../src/lib/errors'
 
 describe('describeError', () => {
   it('takes name and message from a real Error', () => {
@@ -52,5 +52,23 @@ describe('createErrorBudget', () => {
   it('respects an explicit limit', () => {
     const budget = createErrorBudget(2)
     expect([budget.take(), budget.take(), budget.take()]).toEqual([true, true, false])
+  })
+})
+
+/**
+ * The rules refuse a read on a note that no longer exists (`resource != null`
+ * fails), so a note deleted from another device reaches the pane as
+ * "Missing or insufficient permissions." — a sentence about the server shown
+ * where the person needs to know the page is gone.
+ */
+describe('isPermissionError', () => {
+  it('recognises the message Firestore sends for a denied or missing document', () => {
+    expect(isPermissionError('Missing or insufficient permissions.')).toBe(true)
+    expect(isPermissionError('PERMISSION_DENIED: Missing or insufficient permissions.')).toBe(true)
+  })
+
+  it('leaves every other failure alone', () => {
+    expect(isPermissionError('unavailable')).toBe(false)
+    expect(isPermissionError('Failed to get document because the client is offline.')).toBe(false)
   })
 })

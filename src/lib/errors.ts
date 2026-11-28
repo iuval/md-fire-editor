@@ -25,6 +25,17 @@ export interface ErrorReport {
 /** Matches the 100-char cap `track()` puts on every prop. */
 const MAX_MESSAGE = 100
 
+/**
+ * Firestore answers a read the rules refuse with one sentence, and the rules
+ * refuse a *missing* document on purpose (`allow get: if resource != null && …`),
+ * so "the note was deleted elsewhere" arrives looking like a permissions bug.
+ * The pane shows it next to the note, where the useful sentence is "this note
+ * does not exist or you do not have access".
+ */
+export function isPermissionError(message: string): boolean {
+  return /insufficient permissions|permission[-_ ]denied/i.test(message)
+}
+
 /** A render loop must not be able to write unbounded documents. */
 export const MAX_ERROR_REPORTS = 5
 
