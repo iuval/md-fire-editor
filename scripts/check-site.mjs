@@ -120,14 +120,21 @@ async function probeHost(host) {
     `${host} /info/ explains the app`,
     `${info.body.length} bytes`
   )
-  // Old links and installed apps still point at /app/.
-  const legacy = await getPath(host, '/app/')
-  check(legacy.status === 200, `${host} GET /app/ == 200 (legacy path)`, String(legacy.status))
-  check(
-    legacy.body.includes('id="root"'),
-    `${host} /app/ still serves the app`,
-    `${legacy.body.length} bytes`
-  )
+  // `/app` used to be a second copy of the editor; the entry point is `/` and
+  // the path is retired. It must redirect, not answer with a duplicate app.
+  for (const retired of ['/app', '/app/']) {
+    const legacy = await getPath(host, retired)
+    check(
+      legacy.status === 301,
+      `${host} GET ${retired} == 301 (retired path)`,
+      String(legacy.status)
+    )
+    check(
+      legacy.headers.location === '/',
+      `${host} ${retired} redirects home`,
+      String(legacy.headers.location)
+    )
+  }
 
   check(
     res.headers['content-type']?.startsWith('text/html'),

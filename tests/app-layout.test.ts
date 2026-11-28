@@ -39,10 +39,26 @@ describe('the app lives at /', () => {
     expect(vite).toContain("id: '/app/'")
   })
 
-  it('hosting keeps the retired /app/ path working', () => {
-    const rewrites = firebase.hosting.rewrites as Array<{ source: string; destination?: string }>
-    const legacy = rewrites.find((rule) => rule.source === '/app/**')
-    expect(legacy?.destination).toBe('/index.html')
+  /**
+   * `firemd.app/app` was a second copy of the app under a path that only existed
+   * because the editor used to live there. Nothing links to it and the entry
+   * point moved to `/`, so the path is retired: a request for it goes home
+   * instead of being answered with a duplicate of the editor.
+   */
+  it('retires the /app path: it redirects home instead of serving a copy', () => {
+    const rewrites = firebase.hosting.rewrites as Array<{ source: string }>
+    expect(rewrites.find((rule) => rule.source === '/app/**')).toBeUndefined()
+
+    const redirects = firebase.hosting.redirects as Array<{
+      source: string
+      destination: string
+      type: number
+    }>
+    for (const source of ['/app', '/app/**']) {
+      const rule = redirects.find((entry) => entry.source === source)
+      expect(rule?.destination).toBe('/')
+      expect(rule?.type).toBe(301)
+    }
   })
 
   it('the build publishes the explanation at /info/', () => {

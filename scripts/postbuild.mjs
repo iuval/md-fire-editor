@@ -31,7 +31,7 @@ if (!existsSync(infoDir)) mkdirSync(infoDir, { recursive: true })
 copyFileSync(landing, join(infoDir, 'index.html'))
 
 // A stale copy of the old layout (`dist/app/index.html`) would keep serving the
-// app from its retired path; the rewrite in firebase.json points at the root.
+// app from its retired path; firebase.json redirects that path home.
 if (existsSync(join(dist, 'app'))) rmSync(join(dist, 'app'), { recursive: true })
 
 console.log('postbuild: / is the app, /info/ is the page that explains it')
