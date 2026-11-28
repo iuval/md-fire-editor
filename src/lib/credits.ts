@@ -1,16 +1,15 @@
 import { t } from '../i18n/index.ts'
-import { addDoc, collection, doc, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore'
+import { addDoc, collection, serverTimestamp, type Firestore } from 'firebase/firestore'
 import { db } from '../firebase'
-import { CREDIT_EXPIRY_MONTHS, MIN_AUTO_TOP_UP_USD, MIN_TOP_UP_USD, type Credits } from './usage'
+import { CREDIT_EXPIRY_MONTHS, LOW_BALANCE_USD, MIN_TOP_UP_USD, type Credits } from './usage'
 
 /**
- * Saldo prepago: packs que vencen a los 24 meses y recarga automática opcional.
- *
- * El saldo (`balanceUsd`) y el libro (`credits/{uid}/ledger`) los escribe solo
- * el servidor: un usuario no puede acreditarse plata. Lo que sí puede editar es
- * su configuración de recarga (umbral, monto y si está activa) y pedir una
- * recarga, que queda como solicitud pendiente para que el proveedor de pagos la
- * cobre y acredite. Ver docs/prepaid-usage-model.md §2.
+ * Saldo prepago: packs que vencen a los 24 meses. No hay recarga automática:
+ * el usuario compra cuando quiere y, si el saldo baja de `LOW_BALANCE_USD`, la
+ * app le avisa. El saldo (`balanceUsd`) y el libro (`credits/{uid}/ledger`) los
+ * escribe solo el servidor: un usuario no puede acreditarse plata; lo único que
+ * puede hacer es pedir una recarga, que queda como solicitud pendiente para que
+ * el proveedor de pagos la cobre y acredite. Ver docs/prepaid-usage-model.md §2.
  */
 export const CREDIT_PACKS = [1, 5, 20] as const
 
@@ -29,52 +28,10 @@ export function creditExpiryDate(now = new Date()): Date {
 
 export type TopUpStatus = 'pending' | 'paid' | 'cancelled'
 
-export interface CreditSettings {
-  thresholdUsd: number
-  topUpUsd: number
-  autoTopUp: boolean
-}
-
 export interface TopUpRequest {
   id: string
   amountUsd: number
   status: TopUpStatus
-}
-
-/** Devuelve el primer problema de la configuración, o null si es válida. */
-export function validateCreditSettings(settings: CreditSettings): string | null {
-  if (!Number.isFinite(settings.thresholdUsd) || settings.thresholdUsd < 0) {
-    return t('error.negativeThreshold')
-  }
-  // El monto guardado acá alimenta la recarga automática, que tiene su propio piso.
-  if (!Number.isFinite(settings.topUpUsd) || settings.topUpUsd < MIN_AUTO_TOP_UP_USD) {
-    return t('error.topUpMinimum', { amount: MIN_AUTO_TOP_UP_USD })
-  }
-  if (settings.autoTopUp && settings.topUpUsd <= settings.thresholdUsd) {
-    return t('error.topUpBelowThreshold')
-  }
-  return null
-}
-
-/** Guarda solo la configuración; el saldo sigue siendo del servidor. */
-export async function updateCreditSettings(
-  uid: string,
-  settings: CreditSettings,
-  firestore: Firestore | null = db
-): Promise<void> {
-  if (!firestore) throw new Error(t('error.firestoreUnavailable'))
-  const problem = validateCreditSettings(settings)
-  if (problem) throw new Error(problem)
-  await setDoc(
-    doc(firestore, 'credits', uid),
-    {
-      thresholdUsd: settings.thresholdUsd,
-      topUpUsd: settings.topUpUsd,
-      autoTopUp: settings.autoTopUp,
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  )
 }
 
 /** Pide una recarga; el proveedor la cobra y acredita el saldo después. */
@@ -99,4 +56,9 @@ export async function requestTopUp(
 export function needsTopUp(credits: Credits | null, estimatedCostUsd: number): boolean {
   if (!credits) return false
   return credits.balanceUsd < Math.max(0, estimatedCostUsd)
+}
+
+/** ¿El saldo está por debajo del monto que dispara el aviso? */
+export function isLowBalance(credits: Credits | null): boolean {
+  return credits !== null && credits.balanceUsd < LOW_BALANCE_USD
 }

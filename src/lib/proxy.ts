@@ -49,8 +49,6 @@ export interface Account {
   storageBytes: number
   storageLimit: number
   balanceUsd: number
-  thresholdUsd: number
-  autoTopUp: boolean
   admin: boolean
   state: AccountState
 }

@@ -2466,6 +2466,19 @@ body.tab-dragging .pane-drop {
   flex: none;
 }
 
+/* Low balance: a warning stripe above the hero, visible on every tab. */
+.usage-alert {
+  flex: none;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid light-dark(var(--color-warning), var(--color-warning-dark));
+  background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
+  color: light-dark(var(--color-warning), var(--color-warning-dark));
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .usage-hero {
   display: flex;
   align-items: flex-start;

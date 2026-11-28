@@ -92,7 +92,7 @@ import {
   type Credits,
   type UsageTotals,
 } from './lib/usage'
-import { requestTopUp, updateCreditSettings } from './lib/credits'
+import { requestTopUp } from './lib/credits'
 import { subscribeAllowance, type ServerAllowance } from './lib/allowance'
 import { proxyEnabled, startCheckout } from './lib/proxy'
 import { GuestDraftDialog } from './components/GuestDraftDialog'
@@ -1866,9 +1866,6 @@ function AppTree() {
                 }}
                 onRefreshDiagnostics={refreshDiagnostics}
                 onMigrateBodies={() => void handleMigrateBodies()}
-                onUpdateCredits={async (settings) => {
-                  if (user) await updateCreditSettings(user.uid, settings)
-                }}
                 onRequestTopUp={async (amountUsd) => {
                   // Con el proxy, cargar saldo es una sesión de checkout del MoR: el
                   // saldo se acredita cuando el webhook firmado confirma el pago.

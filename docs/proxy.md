@@ -17,8 +17,8 @@ Código: `server/` (JS ESM, sin framework). Tests: `tests/proxy-core.test.ts`,
 |---|---|---|
 | **E1** proxy del canal caliente | **parcial** | `block` (1 escritura), `body` (3) y `compact` (1 + N borrados) por HTTP. Presencia sigue del cliente: cobrarla antes de separar modo liviano rompería la cuota gratuita (§7). |
 | **E2** cerrar escrituras directas | **hecho, apagado** | Interruptor `config/proxy.enforced` en las rules: bloques y `body` update. Se prende después del despliegue. |
-| **E3** cuota + débito + libro | **hecho** | `allowance/{uid}/days/{d}`, débito del saldo, libro inmutable, idempotencia por `opId`, reserva por operación (nunca negativo), auto top-up. |
-| **E6** checkout MoR | **hecho (Polar)** | Checkout con precio ad-hoc por pack, webhook `order.paid` con Standard Webhooks, packs $1/$5/$20 (recarga automática desde $5) y vencimiento a 24 meses. |
+| **E3** cuota + débito + libro | **hecho** | `allowance/{uid}/days/{d}`, débito del saldo, libro inmutable, idempotencia por `opId`, reserva por operación (nunca negativo) y aviso de saldo bajo en el cliente. |
+| **E6** checkout MoR | **hecho (Polar)** | Checkout con precio ad-hoc por pack, webhook `order.paid` con Standard Webhooks, packs $1/$5/$20 y vencimiento a 24 meses. |
 | E4 agents/MCP por el proxy | pendiente | Hoy los agentes escriben por REST con su propio token. |
 | **E5** storage exacto + compactación server-side | **parcial** | El stock se mueve en cada `body` y la compactación (manifest + borrados) ya la escribe el proxy, cobrando los borrados. Falta el cargo mensual por MB extra. |
 | E7 retirar `usage`/copy | pendiente | `usage` sigue siendo el contador de transparencia del cliente. |
@@ -77,43 +77,23 @@ remitente; `404 note-not-found`; `400` = payload inválido (no se cobra).
 5. Saldo: se debita en la **misma transacción** que aplica la escritura
    (no hay camino donde se cobre sin escribir ni se escriba sin cobrar).
 6. Sin cuota ni saldo: rechazo con estado explícito; nunca saldo negativo.
-7. Auto top-up: si `credits.autoTopUp` y el saldo quedó bajo el umbral, se deja
-   una orden `credits/{uid}/topups/{id}` pendiente para el MoR.
+7. Aviso de saldo bajo: si `balanceUsd` queda bajo $1 el recibo trae `state: 'low'`
+   y el cliente muestra el aviso. No hay cobro automático: la recarga la pide el
+   usuario.
 
 Escrituras por operación (`OP_WRITES`): `block` = 1, `body` = 3 (body + nota +
 recibo de idempotencia), `compact` = 1 (manifest) + 1 por bloque podado. El cargo
 se calcula con el precio publicado (`$0,50/100k` escrituras, `$0,10/100k`
 borrados) sobre lo que cruza la cuota.
 
-### 3.1 Recarga automática (cobro off-session)
+### 3.1 Sin recarga automática
 
-Cuando un débito deja `balanceUsd` bajo `thresholdUsd` y `autoTopUp` está prendido,
-el recibo de la operación trae `autoTopUp` y el proxy intenta el cobro **después**
-de la transacción (un fallo de cobro no rompe la operación ya cobrada):
-
-```text
-POST /v1/orders/   { customer_id, product_id, amount: centavos, currency: usd, metadata: { uid } }
-POST /v1/orders/{id}/finalize   → 200 paid | 402 tarjeta/3DS | 403 flag apagado
-```
-
-El webhook `order.paid` acredita el saldo con el mismo `creditTopUp` idempotente
-por `order.id`, así que no hay camino donde se cobre dos veces. El `customer_id`
-de Polar se guarda en `credits/{uid}.polarCustomerId` la primera vez que el
-usuario paga.
-
-Estados que devuelve el recibo en `autoTopUp.charge.status`:
-
-| `status` | Qué pasó | Qué hace la app |
-|---|---|---|
-| `paid` | cobró; el saldo se acredita por webhook | nada |
-| `needs-card` | no hay cliente/tarjeta en Polar todavía | ofrece "Guardar tarjeta" (`/v1/billing/portal`) |
-| `unavailable` | falta el flag `off_session_charges_enabled` en la organización | deja el pedido `pending` |
-| `failed` | rechazo de la tarjeta o 3DS que no se puede completar | deja el pedido `pending` |
-| `order-4xx` | Polar rechazó la creación de la orden | deja el pedido `pending` |
-
-**Requisitos** para que cobre solo: el OAT necesita `orders:write` (además de
-`checkouts:write`) y Polar tiene que habilitar el flag en la organización. Sin
-el flag, todo lo demás sigue funcionando: la recarga manual y el recordatorio.
+El proxy nunca cobra solo. Cuando un débito deja `balanceUsd` bajo $1, la cuenta
+queda en estado `low` y el cliente muestra un aviso con el botón de recarga; el
+usuario elige el pack y pasa por el checkout del MoR. El saldo se acredita cuando
+llega el webhook `order.paid`, con el mismo `creditTopUp` idempotente por
+`order.id`. La orden off-session (`/v1/orders/{id}/finalize`) y el guardado de
+`polarCustomerId` se retiraron junto con la recarga automática.
 
 ## 4. Datos que escribe
 
@@ -123,7 +103,7 @@ el flag, todo lo demás sigue funcionando: la recarga manual y el recordatorio.
 | `notes/{id}/updates/{opId}` | bloque del log Yjs (el `opId` es el id) |
 | `allowance/{uid}` | `storageBytes` (stock, se mueve con cada `body`) |
 | `allowance/{uid}/days/{YYYY-MM-DD}` | `opsUsed`, `writes`, `deletes`, `quota`, `renewsAt` |
-| `credits/{uid}` | `balanceUsd`, `totalToppedUpUsd`, `expiresAt` (24 meses), `polarCustomerId` |
+| `credits/{uid}` | `balanceUsd`, `totalToppedUpUsd`, `expiresAt` (24 meses) |
 | `credits/{uid}/ledger/{id}` | asiento inmutable: `usage` (−) o `topup` (+) |
 | `proxyOps/{uid}_{opId}` | recibo de idempotencia de `body` |
 | `payments/{provider}_{eventId}` | idempotencia del webhook |
@@ -172,8 +152,8 @@ polar products create --name "Firemd Credits" --visibility private \
 polar webhooks create_webhook_endpoint \
   --url https://firemd-proxy-XXX.southamerica-east1.run.app/v1/billing/webhook \
   --name "FireMD proxy" --format raw --events order.paid --json   # imprime el whsec_
-# Token de la organización para el proxy (orders:write = recarga automática)
-polar auth token --scope checkouts:write --scope orders:write
+# Token de la organización para el proxy
+polar auth token --scope checkouts:write
 ```
 
 Los dos secretos van a Secret Manager, no a variables de entorno:
@@ -190,10 +170,6 @@ Hay **un** producto con **precio libre** (`amount_type: custom`, mínimo $1, má
 $100, preset $5): el monto viaja en `amount` en cada checkout, así que la app
 ofrece presets ($1/$5/$20) y deja escribir cualquier número. Cambiar el rango es
 editar el producto en el dashboard.
-
-La recarga automática usa el mismo producto: la orden off-session manda su propio
-`amount`, por eso el piso de la automática ($5) y el mínimo de compra ($1) pueden
-diferir sin tocar el catálogo.
 
 El saldo se acredita con el **neto** de la orden (`net_amount`), sin impuestos ni
 descuentos, para que el saldo sea exactamente el valor del pack. `allow_discount_codes`

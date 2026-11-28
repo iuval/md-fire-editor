@@ -3,7 +3,6 @@
 import http from 'node:http'
 import { verifyFirebaseIdToken } from './auth.mjs'
 import { createFirestoreStore } from './firestore.mjs'
-import { runAutoTopUp } from './autotopup.mjs'
 import { createProxyHandler } from './http.mjs'
 import { createPolar } from './providers/polar.mjs'
 
@@ -44,18 +43,11 @@ try {
   console.warn(`checkout deshabilitado: ${error.message}`)
 }
 
-const products = Object.fromEntries(
-  [1, 5, 20]
-    .map((pack) => [pack, process.env[`POLAR_PRODUCT_${pack}`]])
-    .filter(([, id]) => Boolean(id))
-)
-
 const store = await createFirestoreStore()
 const handler = createProxyHandler({
   store,
   verifyIdToken: verifyFirebaseIdToken,
   checkout,
-  autoTopUp: (args) => runAutoTopUp({ polar: checkout, products, ...args }),
   allowedOrigins: (process.env.ALLOWED_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())

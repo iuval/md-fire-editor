@@ -10,8 +10,8 @@ import {
 import { FREE_TIER } from '../src/lib/quota'
 import {
   CREDIT_EXPIRY_MONTHS,
+  LOW_BALANCE_USD,
   MAX_TOP_UP_USD,
-  MIN_AUTO_TOP_UP_USD,
   MIN_TOP_UP_USD,
   PRICE_DELETES_PER_100K,
   PRICE_EGRESS_GIB,
@@ -105,7 +105,7 @@ describe('pricing page: the numbers are the ones we charge', () => {
     const packs = CREDIT_PACKS.map((pack) => `$${pack}`)
     expect(page).toContain(`Packs of ${packs.slice(0, -1).join(', ')} and ${packs.at(-1)}`)
     expect(page).toContain(`up to $${MAX_TOP_UP_USD} per purchase`)
-    expect(page).toContain(`from $${MIN_AUTO_TOP_UP_USD}`)
+    expect(page).toContain(`under $${LOW_BALANCE_USD.toFixed(2)}`)
     expect(page).toContain(`$${MIN_TOP_UP_USD}–$${CREDIT_PACKS.at(-1)}`)
     expect(page).toContain(`expires ${CREDIT_EXPIRY_MONTHS} months after purchase`)
   })

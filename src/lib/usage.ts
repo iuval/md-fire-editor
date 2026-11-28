@@ -66,12 +66,8 @@ export const PRICE_EGRESS_GIB = 0.2
 export const MIN_TOP_UP_USD = 1
 /** Techo de una recarga suelta: corta el dedazo, no el uso real. */
 export const MAX_TOP_UP_USD = 100
-/**
- * Piso de la recarga AUTOMÁTICA. Se dispara sola y repite el fee fijo del MoR
- * (~$0,30-0,40 + %), así que con $1 el procesamiento se come el margen: para
- * que se recargue sin que alguien lo mire, el mínimo es más alto.
- */
-export const MIN_AUTO_TOP_UP_USD = 5
+/** Saldo bajo: debajo de esto la app avisa para que el usuario recargue. */
+export const LOW_BALANCE_USD = 1
 
 /** El saldo prepago vence a los 24 meses (D3). */
 export const CREDIT_EXPIRY_MONTHS = 24
@@ -203,9 +199,6 @@ export function subscribeUsage(uid: string, onChange: (usage: UsageTotals | null
 
 export interface Credits {
   balanceUsd: number
-  thresholdUsd: number
-  topUpUsd: number
-  autoTopUp: boolean
 }
 
 /** Read-only for the user: balances are written by an admin only (rules). */
@@ -219,12 +212,7 @@ export function subscribeCredits(uid: string, onChange: (credits: Credits | null
         onChange(null)
         return
       }
-      onChange({
-        balanceUsd: Number(data.balanceUsd ?? 0),
-        thresholdUsd: Number(data.thresholdUsd ?? 0),
-        topUpUsd: Number(data.topUpUsd ?? 0),
-        autoTopUp: Boolean(data.autoTopUp),
-      })
+      onChange({ balanceUsd: Number(data.balanceUsd ?? 0) })
     },
     () => onChange(null)
   )

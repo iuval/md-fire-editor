@@ -1261,64 +1261,43 @@ describe('usage and credits', () => {
 
   it('a user cannot grant themselves balance', async () => {
     await assertFails(
-      setDoc(doc(db(OWNER), 'credits', OWNER), {
-        balanceUsd: 999,
-        thresholdUsd: 1,
-        topUpUsd: 2,
-        autoTopUp: true,
-        updatedAt: ts(),
-      })
+      setDoc(doc(db(OWNER), 'credits', OWNER), { balanceUsd: 999, updatedAt: ts() })
     )
   })
 
-  it('a user can edit their top-up settings without touching the balance', async () => {
+  it('a user cannot edit any part of their credits document', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'credits', OWNER), {
         balanceUsd: 5,
-        thresholdUsd: 1,
-        topUpUsd: 2,
-        autoTopUp: false,
+        totalToppedUpUsd: 5,
         updatedAt: ts(),
       })
     })
 
-    await assertSucceeds(
-      setDoc(
-        doc(db(OWNER), 'credits', OWNER),
-        { thresholdUsd: 2, topUpUsd: 10, autoTopUp: true, updatedAt: ts() },
-        { merge: true }
-      )
+    await assertFails(
+      setDoc(doc(db(OWNER), 'credits', OWNER), { balanceUsd: 50, updatedAt: ts() }, { merge: true })
     )
     await assertFails(
-      setDoc(
-        doc(db(OWNER), 'credits', OWNER),
-        { balanceUsd: 50, thresholdUsd: 2, topUpUsd: 10, autoTopUp: true, updatedAt: ts() },
-        { merge: true }
-      )
+      setDoc(doc(db(OWNER), 'credits', OWNER), { updatedAt: ts() }, { merge: true })
     )
   })
 
-  it('the admin can create and edit credits, and the top-up floor holds', async () => {
+  it('the admin can create and edit credits', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'admins', OWNER), { createdAt: ts() })
     })
     await assertSucceeds(
       setDoc(doc(db(OWNER), 'credits', EDITOR), {
         balanceUsd: 5,
-        thresholdUsd: 1,
-        topUpUsd: 5,
-        autoTopUp: true,
+        totalToppedUpUsd: 5,
         updatedAt: ts(),
       })
     )
+    await assertSucceeds(
+      setDoc(doc(db(OWNER), 'credits', EDITOR), { balanceUsd: 10, updatedAt: ts() }, { merge: true })
+    )
     await assertFails(
-      setDoc(doc(db(OWNER), 'credits', EDITOR), {
-        balanceUsd: 5,
-        thresholdUsd: 1,
-        topUpUsd: 1,
-        autoTopUp: true,
-        updatedAt: ts(),
-      })
+      setDoc(doc(db(OWNER), 'credits', EDITOR), { balanceUsd: -1, updatedAt: ts() }, { merge: true })
     )
   })
 

@@ -104,7 +104,7 @@ suite('store real de Firestore', () => {
       .set({ day, opsUsed: 700, writes: 700, quota: 700 }, { merge: true })
     await db
       .doc(`credits/${uid}`)
-      .set({ balanceUsd: 0.001, thresholdUsd: 0, topUpUsd: 5, autoTopUp: false }, { merge: true })
+      .set({ balanceUsd: 0.001 }, { merge: true })
 
     const charged = await op('op_b1b2c3d4')
     expect(charged.chargeUsd).toBeCloseTo(0.000005, 12)

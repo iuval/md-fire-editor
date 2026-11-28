@@ -100,9 +100,8 @@ suscripción, no hay tiers, no hay "incluye".
 - **Packs: $1 / $5 / $20.** El de $1 es el precio de entrada: una cuenta nueva prueba el
   modo de saldo sin decidir un gasto. El de $20 es el que sostiene el margen.
   El piso de compra es **$1**, y es a propósito.
-- **La recarga automática tiene su propio piso: $5.** Se dispara sola y repite el fee fijo del
-  MoR (~$0,30-0,40 + %), así que un $1 automático paga 40 % de comisión cada vez. Manual barato,
-  automático con volumen.
+- **No hay recarga automática.** El usuario compra cuando quiere; si el saldo baja de **$1**
+  la app muestra un aviso. Así ninguna tarjeta se cobra sin una acción explícita del usuario.
 - **El procesamiento del MoR se cubre con el pack de $5 en adelante.** Con $1 el fee fijo se
   come el margen (queda ~$0,55 netos): se acepta como costo de adquisición, no como hábito.
 - **El saldo vence a los 24 meses.** "No vence" es un pasivo contable infinito y una promesa
@@ -222,13 +221,13 @@ remitente.
 | Documento | Escribe | Contenido |
 |---|---|---|
 | `allowance/{uid}/days/{YYYY-MM-DD}` | solo proxy | `opsUsed`, `storageBytes`, `renewedAt` |
-| `credits/{uid}` | solo servidor | `balanceUsd`, `thresholdUsd`, `topUpUsd`, `autoTopUp` |
+| `credits/{uid}` | solo servidor | `balanceUsd`, `totalToppedUpUsd`, `expiresAt` |
 | `credits/{uid}/ledger/{id}` | solo servidor | entrada inmutable: cargo/recarga, motivo, `opId` |
 | `credits/{uid}/topups/{id}` | el usuario (solicitud) | `amountUsd`, `status: pending` |
 | `usage/{uid}/days/{YYYY-MM-DD}` | **nadie** (se retira) | absorbido por `allowance` |
 
-`credits` ya cumple la mitad (`firestore.rules:587-608`: el dueño edita la config, no el
-saldo). Lo que falta es el débito.
+`credits` es de solo lectura para el dueño (`firestore.rules`: el saldo lo escribe el servidor
+con el Admin SDK). El débito ya lo hace el proxy.
 
 ### 3.6 Orden de decisión de una operación
 
@@ -238,8 +237,7 @@ saldo). Lo que falta es el débito.
 3. Idempotencia: ¿opId ya aplicado? → responder ok sin cobrar
 4. Cuota: ¿opsUsed + costo ≤ cuota gratuita? → aplicar, sumar, NO debitar
 5. Saldo: ¿balanceUsd ≥ costo? → aplicar, debitar, escribir ledger
-6. Pago: ¿autoTopUp y saldo < umbral? → disparar recarga off-session
-7. Ninguno: rechazar con estado explícito (free-exhausted | pay-exhausted)
+6. Ninguno: rechazar con estado explícito (free-exhausted | pay-exhausted)
             + reservar el cobro de la última operación en vuelo (nunca negativo)
 ```
 
@@ -254,7 +252,7 @@ vuelo y se corta en la siguiente.
 |---|---|---|---|
 | `free` | dentro de la cuota | todo, en modo liviano | barra discreta en el diálogo de uso |
 | `free-exhausted` | ops al tope, día en curso | lectura cloud + escritura local | «Llegaste al tope de hoy. Se renueva a las 00:00 UTC **o** cargá $1.» |
-| `low` | saldo < forecast diario | todo | aviso + auto top-up |
+| `low` | saldo < $1 | todo | aviso de saldo bajo + botón de recarga |
 | `pay-exhausted` | saldo 0 | lectura cloud + escritura local | «Sin saldo» + export + cargar |
 | `storage-over` | storage > 100 MB | lectura + export; se rechaza la escritura que cruza | nombra la nota más pesada, no borra |
 
@@ -337,7 +335,7 @@ nota, con su `id` y su `etag`, no un borrador suelto) ni la cola CRDT.
 | **E0** | P0 de datos: cola CRDT persistida, `persist()`, estados `free-exhausted`/`storage-over`, mensajes correctos, import idempotente por `id` del manifest | nada (valor por sí solo) | M |
 | **E1** | Proxy para el canal caliente de **una nota**: bloques + body + presencia, con `opId` e idempotencia | D2 | L |
 | **E2** | Cerrar escrituras directas (`allow write: if false`) → el proxy es el único escritor | E1 | M |
-| **E3** | `allowance` + débito + ledger + reserva por mensaje + auto top-up | E2 | M |
+| **E3** | `allowance` + débito + ledger + reserva por mensaje + aviso de saldo bajo | E2 | M |
 | **E4** | Agentes CLI/MCP por el proxy; rate limit server-side | E3 | S/M |
 | **E5** | Storage exacto y compactación server-side | E2 | M |
 | **E6** | Checkout MoR (packs $1/$5/$20, cargo diario, vigencia 24 meses, factura) | E3 | L |
@@ -358,8 +356,8 @@ escribe por el proxy cuando `VITE_PROXY_URL` está configurado (ver [`proxy.md`]
 - **E2**: las rules ya aceptan el corte, apagado por defecto (`config/proxy.enforced`). Solo
   cubre bloques y `body` update; prenderlo exige mover antes la compactación al proxy.
 - **E3**: `allowance/{uid}/days/{d}` + débito del saldo + libro inmutable + reserva por
-  operación + auto top-up. El cliente lee la cuota del servidor y muestra el cargo con esos
-  números.
+  operación + aviso de saldo bajo. El cliente lee la cuota del servidor y muestra el cargo con
+  esos números.
 - **E6**: checkout de Lemon Squeezy y webhook firmado que acredita saldo (packs $1/$5/$20,
   vencimiento 24 meses). Falta cargar las claves del MoR.
 
@@ -400,8 +398,8 @@ Sin el 6, la cuota es una sugerencia. Sin el 2 y el 3, se pierden datos.
   siempre». Mejor producto, peor marketing: hay que reescribir `UpgradeDialog.tsx` y el README.
 - **El cargo diario no tiene piso fijo**: quien usa poco dentro de la cuota no paga nada, y
   el ingreso depende de que el uso pago se active. Es más justo y más difícil de proyectar.
-- **Dependencia del MoR** para el auto top-up (mandato de tarjeta): un MoR no siempre ofrece
-  saldos arbitrarios; puede forzar packs o suscripción.
+- **Dependencia del MoR** para cada compra manual: el checkout tiene que ofrecer montos
+  arbitrarios y packs; no hay mandato de tarjeta que lo haga desatendido.
 
 ---
 

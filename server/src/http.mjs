@@ -75,8 +75,6 @@ export function createProxyHandler({
   store,
   verifyIdToken,
   checkout = null,
-  /** Recarga automática (cobro off-session). Sin proveedor, no se intenta. */
-  autoTopUp = null,
   now = () => new Date(),
   allowedOrigins = [],
   logger = console,
@@ -164,15 +162,6 @@ export function createProxyHandler({
           now: now(),
           quota,
         })
-
-        // La recarga automática corre después del débito: si el cobro falla,
-        // la operación ya está cobrada y la respuesta no se rompe.
-        if (result.ok && result.autoTopUp && autoTopUp) {
-          result.autoTopUp = {
-            ...result.autoTopUp,
-            charge: await autoTopUp({ request: result.autoTopUp }),
-          }
-        }
         sendOperation(res, result, cors)
         return
       }
@@ -182,7 +171,7 @@ export function createProxyHandler({
         if (!checkout) throw new HttpError(503, 'checkout-not-configured')
         const raw = await readBody(req)
         const payload = parseJson(raw)
-        // El portal es donde se guarda la tarjeta que usa la recarga automática.
+        // El portal sigue disponible para ver comprobantes y medios de pago.
         await checkout.ensureCustomer({ uid: identity.uid, email: identity.email })
         const session = await checkout.createPortalSession({
           uid: identity.uid,

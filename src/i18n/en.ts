@@ -225,8 +225,6 @@ export const en = {
     folderNotEmpty:
       'This folder still holds notes written by other accounts, and they could not be moved out. Nothing was deleted.',
     topUpMinimum: 'The minimum top-up is ${amount}.',
-    negativeThreshold: 'The threshold cannot be negative.',
-    topUpBelowThreshold: 'The top-up has to be above the threshold, otherwise it repeats on every buy.',
     zipUnsupported: 'this browser cannot unzip ZIP files',
     zipInvalid: 'the file is not a valid ZIP',
     zipTooManyFiles: 'the ZIP has too many files ({count})',
@@ -514,6 +512,8 @@ export const en = {
         'The balance arrives with the account snapshot. If it stays empty, check the connection ' +
         'and open this dialog again.',
       available: 'Available balance',
+      lowWarning:
+        'Your balance is under {amount}. Top up to keep syncing once the free daily quota is used; your text stays saved on this device.',
       model: 'Model',
       modelAdmin: 'Admin (no charges)',
       modelPrepaid: 'Daily prepaid usage',
@@ -524,20 +524,8 @@ export const en = {
       other: 'Another amount',
       submit: 'Top up',
       hint: 'The balance expires after 24 months. The charge comes out of the balance every day and only covers usage above the daily quota; admin accounts do not pay. You can load any amount between {min} and {max}: the balance is credited when the payment is confirmed.',
-      saved: 'Auto top-up saved.',
       range: 'The amount must be between {min} and {max}.',
       requested: 'Request for {amount} sent. It is credited once the payment is confirmed.',
-    },
-    auto: {
-      title: 'Auto top-up',
-      enable: 'Turn on auto top-up',
-      whenBelow: 'When the balance drops below',
-      topUpBy: 'Top up by',
-      threshold: 'Auto top-up threshold',
-      amount: 'Auto top-up amount',
-      save: 'Save',
-      saveCard: 'Save card',
-      hint: 'The minimum for auto top-up is {min} (one-off packs start at {first}). The top-up is charged on its own with the card you save in the payment portal; the server writes the balance and the ledger.',
     },
     footer: 'Calculated with the public Firestore Standard rates (US): {reads}/100k reads, {writes}/100k writes and {deletes}/100k deletes. The charge is for the day: usage above the daily quota, with the app margin included. Storage includes PITR and backup, prorated by the bytes stored. The app takes the measurements: they are there for transparency, but real billing will have to be measured by the server. Card payments are not enabled yet: top-up requests stay pending.',
   },

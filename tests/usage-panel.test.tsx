@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * El diálogo de uso: cuota gratuita visible, packs de recarga y guardado de la
- * configuración de auto top-up. La lógica pura vive en quota/credits; acá se
- * prueba el contrato con la app.
+ * El diálogo de uso: cuota gratuita visible, packs de recarga y el aviso de
+ * saldo bajo. La lógica pura vive en quota/credits; acá se prueba el contrato
+ * con la app.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
@@ -30,7 +30,6 @@ const usage: UsageTotals = {
 function mount(
   overrides: Partial<Parameters<typeof UsagePanel>[0]> = {}
 ) {
-  const onUpdateCredits = vi.fn(async () => undefined)
   const onRequestTopUp = vi.fn(async () => undefined)
   host = document.createElement('div')
   document.body.append(host)
@@ -39,7 +38,7 @@ function mount(
     root!.render(
       <UsagePanel
         usage={usage}
-        credits={{ balanceUsd: 3.5, thresholdUsd: 1, topUpUsd: 5, autoTopUp: false }}
+        credits={{ balanceUsd: 3.5 }}
         notes={12}
         folders={3}
         diagnostics={{
@@ -52,13 +51,12 @@ function mount(
         }}
         onRefreshDiagnostics={vi.fn()}
         onMigrateBodies={vi.fn()}
-        onUpdateCredits={onUpdateCredits}
         onRequestTopUp={onRequestTopUp}
         {...overrides}
       />
     )
   )
-  return { host: document.body, onUpdateCredits, onRequestTopUp }
+  return { host: document.body, onRequestTopUp }
 }
 
 /** Tabs hide the panels they do not own, so a test has to pick one first. */
@@ -127,38 +125,35 @@ describe('diálogo de uso', () => {
     expect(panels[1].textContent).toContain('Prepaid balance')
   })
 
-  it('pide un pack de recarga', () => {
+  it('un preset llena el monto y no compra solo', () => {
     const { host, onRequestTopUp } = mount()
     clickTab(host, 'Balance')
-    clickText(host, 'Top up $1')
-    expect(onRequestTopUp).toHaveBeenCalledWith(1)
-  })
 
-  it('guarda la configuración de auto top-up', () => {
-    const { host, onUpdateCredits } = mount()
-    clickTab(host, 'Balance')
-    const checkbox = host.querySelector('input[type="checkbox"]') as HTMLInputElement
-    act(() => checkbox.click())
-    clickText(host, 'Save')
-    expect(onUpdateCredits).toHaveBeenCalledWith({
-      thresholdUsd: 1,
-      topUpUsd: 5,
-      autoTopUp: true,
-    })
-  })
+    clickText(host, 'Top up $5.00')
+    const input = host.querySelector<HTMLInputElement>('#custom-amount')!
+    expect(input.value).toBe('5')
+    expect(onRequestTopUp).not.toHaveBeenCalled()
 
-  it('no guarda una configuración inválida', () => {
-    const { host, onUpdateCredits } = mount()
-    clickTab(host, 'Balance')
-    const amount = host.querySelector<HTMLInputElement>(
-      '[aria-label="Auto top-up amount"]'
+    const submit = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Top up'
     )!
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    act(() => {
-      setValue.call(amount, '1')
-      amount.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    clickText(host, 'Save')
-    expect(onUpdateCredits).not.toHaveBeenCalled()
+    act(() => submit.click())
+    expect(onRequestTopUp).toHaveBeenCalledWith(5)
+  })
+
+  it('avisa cuando el saldo baja de un dólar', () => {
+    const { host } = mount({ credits: { balanceUsd: 0.5 } })
+    const alert = host.querySelector('.usage-alert')
+    expect(alert?.textContent).toContain('Your balance is under $1.00')
+  })
+
+  it('no avisa cuando el saldo llega a un dólar', () => {
+    const { host } = mount({ credits: { balanceUsd: 1 } })
+    expect(host.querySelector('.usage-alert')).toBeNull()
+  })
+
+  it('no avisa en una cuenta admin', () => {
+    const { host } = mount({ credits: { balanceUsd: 0.5 }, isAdmin: true })
+    expect(host.querySelector('.usage-alert')).toBeNull()
   })
 })

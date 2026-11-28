@@ -22,7 +22,8 @@ export const STORAGE_LIMIT_BYTES = 100 * 1024 * 1024
 export const MIN_TOP_UP_USD = 1
 /** Techo de una recarga suelta: corta el dedazo, no el uso real. */
 export const MAX_TOP_UP_USD = 100
-export const MIN_AUTO_TOP_UP_USD = 5
+/** Saldo bajo: la UI avisa y la cuenta queda en estado `low`. */
+export const LOW_BALANCE_USD = 1
 /** Presets de la app; el usuario puede escribir cualquier monto en el rango. */
 export const CREDIT_PACKS = [1, 5, 20]
 export const CREDIT_EXPIRY_MONTHS = 24
@@ -153,14 +154,13 @@ export function accountState({
   opsUsed = 0,
   quota = FREE_QUOTA_OPS,
   balanceUsd = 0,
-  thresholdUsd = 0,
   totalToppedUpUsd = 0,
   admin = false,
 } = {}) {
   if (admin) return 'admin'
   if (opsUsed <= quota) return 'free'
   if (balanceUsd <= 0) return totalToppedUpUsd > 0 ? 'pay-exhausted' : 'free-exhausted'
-  if (balanceUsd < Math.max(thresholdUsd, 0.01)) return 'low'
+  if (balanceUsd < LOW_BALANCE_USD) return 'low'
   return 'paid'
 }
 
@@ -326,7 +326,6 @@ export async function executeNoteOperation(store, input) {
           opsUsed: allowanceDay?.opsUsed ?? 0,
           quota,
           balanceUsd: credits.balanceUsd ?? 0,
-          thresholdUsd: credits.thresholdUsd ?? 0,
           totalToppedUpUsd: credits.totalToppedUpUsd ?? 0,
           admin,
         }),
@@ -459,30 +458,6 @@ export async function executeNoteOperation(store, input) {
       }
     }
 
-    // 6. Auto top-up: el proxy deja la orden; el cobro real lo hace el MoR (E6).
-    let autoTopUp = null
-    if (!admin && credits.autoTopUp && balanceUsd < Math.max(0, Number(credits.thresholdUsd ?? 0))) {
-      // Recarga desatendida: piso propio, más alto que el pack más barato.
-      const amountUsd = Math.max(
-        MIN_AUTO_TOP_UP_USD,
-        Number(credits.topUpUsd ?? MIN_AUTO_TOP_UP_USD)
-      )
-      const id = tx.newId()
-      tx.set(docPath.topup(payerUid, id), {
-        amountUsd,
-        status: 'pending',
-        auto: true,
-        requestedAt: now,
-      })
-      autoTopUp = {
-        id,
-        uid: payerUid,
-        amountUsd,
-        // Sin cliente en Polar todavía: la UI ofrece guardar la tarjeta.
-        customerId: typeof credits.polarCustomerId === 'string' ? credits.polarCustomerId : null,
-      }
-    }
-
     // El bloque ya es su propio registro de idempotencia; solo los kinds que
     // no dejan un documento con el opId necesitan el recibo aparte.
     if (kind !== 'block') {
@@ -507,7 +482,6 @@ export async function executeNoteOperation(store, input) {
         opsUsed,
         quota,
         balanceUsd,
-        thresholdUsd: credits.thresholdUsd ?? 0,
         totalToppedUpUsd: credits.totalToppedUpUsd ?? 0,
         admin,
       }),
@@ -518,7 +492,6 @@ export async function executeNoteOperation(store, input) {
         quota,
         now,
       }),
-      ...(autoTopUp ? { autoTopUp } : {}),
     }
   })
 }
@@ -545,14 +518,11 @@ export async function describeAccount(store, uid, { now = new Date(), quota = FR
     storageBytes: Math.max(0, Number(allowance?.storageBytes ?? 0)),
     storageLimit: STORAGE_LIMIT_BYTES,
     balanceUsd,
-    thresholdUsd: Number(credits?.thresholdUsd ?? 0),
-    autoTopUp: Boolean(credits?.autoTopUp),
     admin: adminDoc != null,
     state: accountState({
       opsUsed,
       quota,
       balanceUsd,
-      thresholdUsd: credits?.thresholdUsd ?? 0,
       totalToppedUpUsd: credits?.totalToppedUpUsd ?? 0,
       admin: adminDoc != null,
     }),

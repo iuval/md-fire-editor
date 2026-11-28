@@ -173,8 +173,6 @@ describe('webhook', () => {
       eventId: 'order_1',
       amountUsd: 5,
       provider: 'polar',
-      // Guardado para poder cobrar la recarga automática más adelante.
-      customerId: 'cus_1',
     })
   })
 

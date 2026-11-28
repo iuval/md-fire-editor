@@ -80,8 +80,9 @@ describe('precio y cuota', () => {
     expect(accountState({ opsUsed: 700 })).toBe('free')
     expect(accountState({ opsUsed: 701, balanceUsd: 0 })).toBe('free-exhausted')
     expect(accountState({ opsUsed: 701, balanceUsd: 0, totalToppedUpUsd: 5 })).toBe('pay-exhausted')
-    expect(accountState({ opsUsed: 701, balanceUsd: 0.5, thresholdUsd: 1 })).toBe('low')
-    expect(accountState({ opsUsed: 701, balanceUsd: 3, thresholdUsd: 1 })).toBe('paid')
+    expect(accountState({ opsUsed: 701, balanceUsd: 0.5 })).toBe('low')
+    expect(accountState({ opsUsed: 701, balanceUsd: 1 })).toBe('paid')
+    expect(accountState({ opsUsed: 701, balanceUsd: 3 })).toBe('paid')
     expect(accountState({ opsUsed: 5000, admin: true })).toBe('admin')
   })
 
@@ -173,7 +174,7 @@ describe('idempotencia', () => {
 describe('pasada la cuota', () => {
   it('debita el saldo y escribe un asiento negativo', async () => {
     const store = seed({
-      'credits/owner': { balanceUsd: 2, thresholdUsd: 1 },
+      'credits/owner': { balanceUsd: 2 },
       [`allowance/owner/days/${DAY}`]: { day: DAY, opsUsed: 700 },
     })
     const result = await op(store)
@@ -214,17 +215,19 @@ describe('pasada la cuota', () => {
     expect(store.docs.get('credits/owner')).toMatchObject({ balanceUsd: 0.000001 })
   })
 
-  it('deja una orden de auto top-up cuando el saldo cae bajo el umbral', async () => {
+  it('no crea recargas solo: el saldo bajo solo cambia el estado', async () => {
     const store = seed({
+      // A legacy doc may still carry the old auto top-up fields: they are inert.
       'credits/owner': { balanceUsd: 0.5, thresholdUsd: 1, topUpUsd: 15, autoTopUp: true },
       [`allowance/owner/days/${DAY}`]: { day: DAY, opsUsed: 700 },
     })
     const result = await op(store)
 
     expect(result.ok).toBe(true)
-    expect(result.autoTopUp).toMatchObject({ amountUsd: 15 })
+    expect(result.autoTopUp).toBeUndefined()
+    expect(result.state).toBe('low')
     const topup = [...store.docs.entries()].find(([path]) => path.startsWith('credits/owner/topups/'))
-    expect(topup?.[1]).toMatchObject({ amountUsd: 15, status: 'pending', auto: true })
+    expect(topup).toBeUndefined()
   })
 })
 
@@ -247,7 +250,7 @@ describe('ACL y pagador', () => {
   it('paga el dueño del documento, no quien escribe (D7)', async () => {
     const store = seed({
       'notes/n1': noteDoc({ memberIds: ['owner', 'guest'], roles: { owner: 'owner', guest: 'editor' } }),
-      'credits/owner': { balanceUsd: 3, thresholdUsd: 1 },
+      'credits/owner': { balanceUsd: 3 },
       'credits/guest': { balanceUsd: 99 },
       [`allowance/owner/days/${DAY}`]: { day: DAY, opsUsed: 700 },
     })
@@ -375,7 +378,7 @@ describe('recargas (E6)', () => {
 describe('lectura del estado', () => {
   it('describe la cuenta sin escribir nada', async () => {
     const store = seed({
-      'credits/owner': { balanceUsd: 1.25, thresholdUsd: 0.5, autoTopUp: true },
+      'credits/owner': { balanceUsd: 1.25 },
       'allowance/owner': { storageBytes: 2048 },
       [`allowance/owner/days/${DAY}`]: { day: DAY, opsUsed: 3 },
     })
@@ -388,7 +391,6 @@ describe('lectura del estado', () => {
       storageBytes: 2048,
       balanceUsd: 1.25,
       state: 'free',
-      autoTopUp: true,
       admin: false,
     })
   })

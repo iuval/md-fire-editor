@@ -609,7 +609,7 @@ function App() {
               bytesRead: 22_800_000,
               storageBytes: 1_900_000,
             }}
-            credits={{ balanceUsd: 4.2, thresholdUsd: 2, topUpUsd: 10, autoTopUp: true }}
+            credits={{ balanceUsd: 4.2 }}
             paid
             notes={notes.length}
             folders={folders.length}

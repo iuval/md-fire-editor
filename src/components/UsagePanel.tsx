@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Activity,
   BookOpen,
@@ -17,8 +17,8 @@ import {
   Upload,
 } from 'lucide-react'
 import {
+  LOW_BALANCE_USD,
   MAX_TOP_UP_USD,
-  MIN_AUTO_TOP_UP_USD,
   MIN_TOP_UP_USD,
   RATE_DELETES_PER_100K,
   RATE_READS_PER_100K,
@@ -37,14 +37,9 @@ import {
   freeTierStatus,
   quotaWarning,
 } from '../lib/quota'
-import { proxyEnabled, startPortal } from '../lib/proxy'
 import { localeTag, useT, type MessageKey } from '../i18n/index.ts'
 import type { ServerAllowance } from '../lib/allowance'
-import {
-  CREDIT_PACKS,
-  validateCreditSettings,
-  type CreditSettings,
-} from '../lib/credits'
+import { CREDIT_PACKS, isLowBalance } from '../lib/credits'
 
 const TABS = ['usage', 'balance', 'diagnostics'] as const
 type UsageTab = (typeof TABS)[number]
@@ -78,7 +73,6 @@ interface UsagePanelProps {
   diagnostics: Diagnostics
   onRefreshDiagnostics: () => void
   onMigrateBodies: () => void
-  onUpdateCredits: (settings: CreditSettings) => Promise<void>
   onRequestTopUp: (amountUsd: number) => Promise<void>
 }
 
@@ -96,7 +90,6 @@ export function UsagePanel({
   diagnostics,
   onRefreshDiagnostics,
   onMigrateBodies,
-  onUpdateCredits,
   onRequestTopUp,
 }: UsagePanelProps) {
   const t = useT()
@@ -126,15 +119,11 @@ export function UsagePanel({
   const cost = dailyCostBreakdown(chargedTotals, isAdmin)
   const todayCharge = dailyCharge(chargedTotals, isAdmin)
   const quota = freeTierStatus(totals, isAdmin)
-  const [settings, setSettings] = useState<CreditSettings>({
-    thresholdUsd: credits?.thresholdUsd ?? 1,
-    topUpUsd: credits?.topUpUsd ?? 5,
-    autoTopUp: credits?.autoTopUp ?? false,
-  })
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   /** Monto libre: los presets son atajos, el input manda. */
   const [customAmount, setCustomAmount] = useState('')
-  const settingsError = validateCreditSettings(settings)
+  const amountRef = useRef<HTMLInputElement | null>(null)
+  const lowBalance = isLowBalance(credits)
   /** Three tabs, because the receipt does not belong on the same page as the bill. */
   const [tab, setTab] = useState<UsageTab>('usage')
   const tabRefs = useRef(new Map<UsageTab, HTMLButtonElement | null>())
@@ -151,38 +140,11 @@ export function UsagePanel({
     tabRefs.current.get(TABS[next])?.focus()
   }
 
-  // `credits` llega por snapshot después de abrir el diálogo; cuando cambia,
-  // reflejamos lo guardado en el formulario.
-  useEffect(() => {
-    if (!credits) return
-    setSettings({
-      thresholdUsd: credits.thresholdUsd,
-      topUpUsd: credits.topUpUsd,
-      autoTopUp: credits.autoTopUp,
-    })
-  }, [credits])
-
-  const saveSettings = async () => {
-    const problem = validateCreditSettings(settings)
-    if (problem) {
-      setFeedback({ tone: 'error', text: problem })
-      return
-    }
-    try {
-      await onUpdateCredits(settings)
-      setFeedback({ tone: 'ok', text: t('usage.topUp.saved') })
-    } catch (error) {
-      setFeedback({ tone: 'error', text: String((error as Error)?.message ?? error) })
-    }
-  }
-
-  const openPortal = async () => {
-    try {
-      const session = await startPortal()
-      location.assign(session.url)
-    } catch (error) {
-      setFeedback({ tone: 'error', text: String((error as Error)?.message ?? error) })
-    }
+  /** Un preset llena el monto; la compra sigue siendo el botón explícito. */
+  const choosePack = (amountUsd: number) => {
+    setCustomAmount(String(amountUsd))
+    amountRef.current?.focus()
+    amountRef.current?.select()
   }
 
   const requestPack = async (amountUsd: number) => {
@@ -209,6 +171,11 @@ export function UsagePanel({
 
   return (
     <div className="usage-panel-root">
+      {lowBalance && !isAdmin && (
+        <p className="usage-alert" role="status">
+          {t('usage.balance.lowWarning', { amount: formatUsd(LOW_BALANCE_USD) })}
+        </p>
+      )}
       <div className="usage-hero">
         <div className="usage-hero-main">
           <span className="usage-hero-value">{formatUsd(todayCharge)}</span>
@@ -373,7 +340,12 @@ export function UsagePanel({
           {!credits && <p className="hint">{t('usage.balance.notLoadedHint')}</p>}
           <div className="pack-grid">
             {CREDIT_PACKS.map((pack) => (
-              <button key={pack} className="pack-btn" onClick={() => void requestPack(pack)}>
+              <button
+                key={pack}
+                className="pack-btn"
+                aria-label={t('usage.topUp.pack', { amount: formatUsd(pack) })}
+                onClick={() => choosePack(pack)}
+              >
                 <span className="pack-plus" aria-hidden="true">
                   +
                 </span>
@@ -388,6 +360,7 @@ export function UsagePanel({
             <div className="row" style={{ gap: 8 }}>
               <input
                 id="custom-amount"
+                ref={amountRef}
                 className="field"
                 type="number"
                 inputMode="decimal"
@@ -416,68 +389,6 @@ export function UsagePanel({
               max: formatUsd(MAX_TOP_UP_USD),
             })}
           </p>
-        </section>
-
-        <section className="usage-section">
-          <div className="usage-section-head">
-            <RefreshCw size={14} />
-            <p className="usage-section-title">{t('usage.auto.title')}</p>
-          </div>
-          <div className="settings-card">
-            <label className="switch-row">
-              <input
-                type="checkbox"
-                checked={settings.autoTopUp}
-                onChange={(event) => setSettings({ ...settings, autoTopUp: event.target.checked })}
-              />
-              <span>{t('usage.auto.enable')}</span>
-            </label>
-            <div className="settings-fields">
-              <label className="field-label">
-                {t('usage.auto.whenBelow')}
-                <input
-                  className="field"
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  aria-label={t('usage.auto.threshold')}
-                  value={settings.thresholdUsd}
-                  onChange={(event) => setSettings({ ...settings, thresholdUsd: Number(event.target.value) })}
-                />
-              </label>
-              <label className="field-label">
-                {t('usage.auto.topUpBy')}
-                <input
-                  className="field"
-                  type="number"
-                  min={MIN_AUTO_TOP_UP_USD}
-                  step={0.5}
-                  aria-label={t('usage.auto.amount')}
-                  value={settings.topUpUsd}
-                  onChange={(event) => setSettings({ ...settings, topUpUsd: Number(event.target.value) })}
-                />
-              </label>
-              <button className="btn" disabled={Boolean(settingsError)} onClick={() => void saveSettings()}>
-                {t('usage.auto.save')}
-              </button>
-              {proxyEnabled && (
-                <button className="btn ghost" onClick={() => void openPortal()}>
-                  {t('usage.auto.saveCard')}
-                </button>
-              )}
-            </div>
-          </div>
-          <p className="hint">
-            {t('usage.auto.hint', {
-              min: formatUsd(MIN_AUTO_TOP_UP_USD),
-              first: formatUsd(CREDIT_PACKS[0]),
-            })}
-          </p>
-          {settingsError && (
-            <p className="hint tone-danger" role="status">
-              {settingsError}
-            </p>
-          )}
           {feedback && (
             <p className={`hint ${feedback.tone === 'error' ? 'tone-danger' : 'tone-ok'}`} role="status">
               {feedback.text}

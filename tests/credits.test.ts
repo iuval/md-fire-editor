@@ -4,10 +4,10 @@ import {
   EXTRA_STORAGE_PRICE_PER_GB_MONTH,
   AGENT_OPS_PRICE_PER_100K,
   creditExpiryDate,
+  isLowBalance,
   needsTopUp,
-  validateCreditSettings,
 } from '../src/lib/credits'
-import { CREDIT_EXPIRY_MONTHS } from '../src/lib/usage'
+import { CREDIT_EXPIRY_MONTHS, LOW_BALANCE_USD } from '../src/lib/usage'
 
 describe('prepaid credits', () => {
   it('offers packs that expire after 24 months', () => {
@@ -24,30 +24,22 @@ describe('prepaid credits', () => {
     expect(EXTRA_STORAGE_PRICE_PER_GB_MONTH).toBe(0.6)
   })
 
-  it('rejects invalid settings', () => {
-    expect(
-      validateCreditSettings({ thresholdUsd: -1, topUpUsd: 5, autoTopUp: false })
-    ).toMatch(/negative/)
-    expect(
-      validateCreditSettings({ thresholdUsd: 1, topUpUsd: 1, autoTopUp: false })
-    ).toMatch(/minimum/i)
-    expect(
-      validateCreditSettings({ thresholdUsd: 5, topUpUsd: 5, autoTopUp: true })
-    ).toMatch(/above the threshold/i)
-    expect(
-      validateCreditSettings({ thresholdUsd: 2, topUpUsd: 5, autoTopUp: true })
-    ).toBeNull()
+  it('warns only while the balance is under a dollar', () => {
+    expect(LOW_BALANCE_USD).toBe(1)
+    expect(isLowBalance(null)).toBe(false)
+    expect(isLowBalance({ balanceUsd: 0 })).toBe(true)
+    expect(isLowBalance({ balanceUsd: 0.99 })).toBe(true)
+    expect(isLowBalance({ balanceUsd: 1 })).toBe(false)
+    expect(isLowBalance({ balanceUsd: 5 })).toBe(false)
   })
 
   it('does not need a top-up without credits or without an estimated cost', () => {
     expect(needsTopUp(null, 0.5)).toBe(false)
-    expect(
-      needsTopUp({ balanceUsd: 0, thresholdUsd: 1, topUpUsd: 5, autoTopUp: false }, 0)
-    ).toBe(false)
+    expect(needsTopUp({ balanceUsd: 0 }, 0)).toBe(false)
   })
 
   it('needs a top-up when the balance is below the estimated cost', () => {
-    const credits = { balanceUsd: 0.2, thresholdUsd: 1, topUpUsd: 5, autoTopUp: false }
+    const credits = { balanceUsd: 0.2 }
     expect(needsTopUp(credits, 0.5)).toBe(true)
     expect(needsTopUp({ ...credits, balanceUsd: 2 }, 0.5)).toBe(false)
   })

@@ -6,7 +6,7 @@ import {
   estimateCost,
   formatBytes,
   formatUsd,
-  MIN_AUTO_TOP_UP_USD,
+  LOW_BALANCE_USD,
   MIN_TOP_UP_USD,
   nextDayStart,
   RATE_DELETES_PER_100K,
@@ -62,11 +62,11 @@ describe('usage accounting', () => {
     expect(cost.total).toBeCloseTo(0.09 + 0.03 + 0.01 + (20 / 1024) * 0.33, 6)
   })
 
-  it('keeps the prepaid top-up floor', () => {
+  it('keeps the prepaid top-up floor and the low-balance warning line', () => {
     // Compra mínima: el pack de entrada de $1.
     expect(MIN_TOP_UP_USD).toBe(1)
-    // La recarga automática se dispara sola: su piso es más alto.
-    expect(MIN_AUTO_TOP_UP_USD).toBe(5)
+    // Debajo de $1 la app avisa; no hay recarga automática.
+    expect(LOW_BALANCE_USD).toBe(1)
   })
 
   it('formats bytes and dollars without losing small amounts', () => {

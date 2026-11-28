@@ -633,32 +633,26 @@ service cloud.firestore {
 
     // ---------- credits ----------
     // El saldo y el libro los escribe solo el servidor: un cliente nunca puede
-    // acreditarse dinero. El dueño sí puede editar su configuración de recarga
-    // (umbral, monto y auto top-up) sin tocar el saldo, y pedir una recarga.
+    // acreditarse dinero. El dueño solo lee; el saldo lo administra el admin.
     match /credits/{userId} {
       allow get: if signedIn() && (uid() == userId || isAdmin());
       allow list: if false;
 
       function validCredits() {
         return request.resource.data.keys().hasOnly([
-            'balanceUsd', 'thresholdUsd', 'topUpUsd', 'autoTopUp', 'updatedAt'
+            'balanceUsd', 'totalToppedUpUsd', 'expiresAt', 'updatedAt'
           ])
           && request.resource.data.balanceUsd is number && request.resource.data.balanceUsd >= 0
-          && request.resource.data.thresholdUsd is number && request.resource.data.thresholdUsd >= 0
-          && request.resource.data.topUpUsd is number
-          // La recarga automática tiene piso propio ($5): se dispara sola y
-          // repite el fee fijo del MoR en cada disparo.
-          && request.resource.data.topUpUsd >= 5
-          && request.resource.data.autoTopUp is bool
+          && (!request.resource.data.keys().hasAny(['totalToppedUpUsd'])
+            || (request.resource.data.totalToppedUpUsd is number
+              && request.resource.data.totalToppedUpUsd >= 0))
+          && (!request.resource.data.keys().hasAny(['expiresAt'])
+            || request.resource.data.expiresAt is string)
           && isTimestamp(request.resource.data.updatedAt);
       }
 
       allow create: if isAdmin() && validCredits();
-      allow update: if validCredits()
-        && (isAdmin()
-          || (signedIn()
-            && uid() == userId
-            && request.resource.data.balanceUsd == resource.data.balanceUsd));
+      allow update: if isAdmin() && validCredits();
       allow delete: if isAdmin();
 
       // El libro mayor es inmutable desde el cliente.
