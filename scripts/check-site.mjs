@@ -99,25 +99,34 @@ async function probeHost(host) {
     res.body.includes(`rel="canonical" href="https://${CANONICAL_HOST}/"`),
     `${host} canonical points at ${CANONICAL_HOST}`
   )
-  // The layout Google's OAuth review depends on: `/` is a readable page that
-  // names and explains the app, and the single-page app lives at `/app/`. When
-  // `/` served the app shell the reviewer saw `<div id="root"></div>` and
-  // rejected it as "behind a login" and "does not explain the purpose".
+  // `/` is the app: the first frame is the editor. The readable explanation
+  // lives at `/info/` for crawlers and previews, and the app document carries a
+  // `<noscript>` copy of it, so a fetch without JavaScript still learns what
+  // FireMD is (that is what the OAuth review reads).
+  check(
+    res.body.includes('id="root"') && res.body.includes('/assets/'),
+    `${host} / serves the app`,
+    `${res.body.length} bytes`
+  )
   check(
     /FireMD is a notes app for Markdown/.test(res.body),
-    `${host} / explains the app in the HTML`,
-    res.body.includes('<div id="root">') ? 'served the SPA shell' : 'landing copy'
+    `${host} / explains the app without JavaScript`,
+    res.body.includes('<noscript>') ? 'noscript copy' : 'no noscript'
   )
+  const info = await getPath(host, '/info/')
+  check(info.status === 200, `${host} GET /info/ == 200`, String(info.status))
   check(
-    res.body.includes('href="/app/"'),
-    `${host} / links into the app`
+    /FireMD is a notes app for Markdown/.test(info.body),
+    `${host} /info/ explains the app`,
+    `${info.body.length} bytes`
   )
-  const app = await getPath(host, '/app/')
-  check(app.status === 200, `${host} GET /app/ == 200`, String(app.status))
+  // Old links and installed apps still point at /app/.
+  const legacy = await getPath(host, '/app/')
+  check(legacy.status === 200, `${host} GET /app/ == 200 (legacy path)`, String(legacy.status))
   check(
-    app.body.includes('id="root"') && app.body.includes('/assets/'),
-    `${host} /app/ serves the app`,
-    `${app.body.length} bytes`
+    legacy.body.includes('id="root"'),
+    `${host} /app/ still serves the app`,
+    `${legacy.body.length} bytes`
   )
 
   check(

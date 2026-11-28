@@ -1,15 +1,14 @@
 // Publishing layout, after `vite build`:
 //
-//   /        the static landing page (crawlable, explains what the app is)
-//   /app/    the single-page app, built by Vite
+//   /        the single-page app, built by Vite: the editor, first frame
+//   /info/   the static page that explains the product, for crawlers, link
+//            previews and the OAuth review
 //
-// Google's OAuth review fetches `/` without running JavaScript, so the app shell
-// (`<div id="root"></div>`) reads as an empty page behind a login. Serving a real
-// document there and moving the app one path down fixes that for reviewers,
-// crawlers and link previews, without touching how the app itself works.
-//
-// Vite always writes its entry to the output root, so this is a move, not a build
-// setting. It fails loudly instead of silently shipping the wrong thing.
+// Vite writes the app to the output root and this script used to move it down to
+// `/app/`, because Google's review fetched `/` without JavaScript and read an
+// empty shell as "behind a login". The app now carries the explanation in a
+// `<noscript>` block, so `/` can be the editor itself and the readable page can
+// live at `/info/`.
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const appIndex = join(dist, 'index.html')
-const appDir = join(dist, 'app')
+const infoDir = join(dist, 'info')
 const landing = join(root, 'landing', 'index.html')
 
 if (!existsSync(appIndex)) {
@@ -28,12 +27,11 @@ if (!existsSync(landing)) {
   console.error('postbuild: landing/index.html is missing')
   process.exit(1)
 }
-if (!existsSync(appDir)) mkdirSync(appDir, { recursive: true })
+if (!existsSync(infoDir)) mkdirSync(infoDir, { recursive: true })
+copyFileSync(landing, join(infoDir, 'index.html'))
 
-renameSync(appIndex, join(appDir, 'index.html'))
-copyFileSync(landing, appIndex)
+// A stale copy of the old layout (`dist/app/index.html`) would keep serving the
+// app from its retired path; the rewrite in firebase.json points at the root.
+if (existsSync(join(dist, 'app'))) rmSync(join(dist, 'app'), { recursive: true })
 
-// A stray copy of the Vite entry at the root would shadow the landing page.
-if (existsSync(join(dist, 'app', 'app'))) rmSync(join(dist, 'app', 'app'), { recursive: true })
-
-console.log('postbuild: / is the landing page, /app/ is the app')
+console.log('postbuild: / is the app, /info/ is the page that explains it')

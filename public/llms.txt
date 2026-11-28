@@ -40,7 +40,8 @@ credentials.
 
 ## Site
 
-- [Editor](https://firemd.app): the web app.
+- [Editor](https://firemd.app): the web app. Opens directly in an editable note.
+- [What FireMD is for](https://firemd.app/info/): the readable page for crawlers and previews.
 - [Pricing](https://firemd.app/pricing): free tier, prepaid balance and tariff.
 - [Agent guide](https://firemd.app/agent.md): CLI and MCP server.
 - [Terms of service](https://firemd.app/terms/): the rules for using the service and the prepaid credit.

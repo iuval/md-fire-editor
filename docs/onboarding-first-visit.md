@@ -135,6 +135,7 @@ desde el principio para no tener que corregirlo después.
 | D5 | **El visitante usa el shell completo y el mismo editor** (sidebar, carpetas, pestañas, paneles, Tiptap + Yjs) con transporte local. No hay editor propio ni página aparte: es el mismo `AppTree` con otro store. | `src/AppTree.tsx` (`guest`), `src/lib/localStore.ts`, `src/lib/collab/noteSession.ts` (`local`) |
 | D6 | **Tema por defecto: `nordico`** (azul-gris), no el blanco de fábrica. La apariencia sigue al sistema. | `src/lib/theme.ts` (`DEFAULT_PRESET_ID`) |
 | D7 | **Sin franja ni diálogo de bienvenida.** El primer contacto es un anotador: la nota vacía va **delante**, con el cursor listo. La nota «Welcome to FireMD» queda como segunda pestaña y lleva todo lo que decía la home (qué es, los cuatro pilares, para quién, cuota y precios, enlaces). Se lee si se quiere. Entrar se ofrece desde el menú de la cuenta (⚙). | `src/AppTree.tsx` (seed), `src/i18n/en.ts` (`guest.welcome*`) |
+| D8 | **La app vive en `/`.** El primer visitante entra directo al editor; la página que lo explica se publica en `/info/` y el documento de la app lleva una copia en `<noscript>`, que es lo que leen el revisor de OAuth y las previews de enlace. `/app/**` sigue sirviendo la app para los enlaces y las instalaciones PWA viejas (`id` del manifest sin cambiar). | `index.html`, `landing/index.html`, `scripts/postbuild.mjs`, `firebase.json`, `vite.config.ts`, `src/lib/legacyHost.ts` |
 
 **D1 — Modelo comercial: flat o pay-per-use.**
 Recomendación: **flat ahora, pay-per-use cuando el medidor sea confiable**. Razones:

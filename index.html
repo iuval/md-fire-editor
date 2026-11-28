@@ -17,9 +17,9 @@
     <!-- Canonical host is the apex domain: www.firemd.app and the legacy
          md-sync-app.web.app serve the same app, so point crawlers and
          previews at one URL. -->
-    <link rel="canonical" href="https://firemd.app/app/" />
+    <link rel="canonical" href="https://firemd.app/" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://firemd.app/app/" />
+    <meta property="og:url" content="https://firemd.app/" />
     <meta property="og:title" content="FireMD: Markdown notes" />
     <meta
       property="og:description"
@@ -35,6 +35,28 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      The editor needs JavaScript. A reader that fetches this document without
+      running it still gets the name, the purpose and the way into the rest of
+      the site: that is what the OAuth review and link previews read.
+    -->
+    <noscript>
+      <div style="max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1>FireMD</h1>
+        <p>
+          FireMD is a notes app for Markdown, with real-time collaboration. Notes live in
+          folders, sync between your devices as you type, and can be shared with per-folder
+          and per-note permissions. An AI agent you authorise can read and edit them through
+          a CLI or an MCP server.
+        </p>
+        <p>
+          This editor needs JavaScript. Without it you can still read
+          <a href="/info/">what FireMD is for</a>,
+          <a href="/pricing/">the pricing and the free tier</a>, or
+          <a href="/agent.md">the agent guide</a>.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

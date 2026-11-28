@@ -58,8 +58,11 @@ export default defineConfig({
         theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',
-        start_url: '/app/',
-        scope: '/app/',
+        start_url: '/',
+        scope: '/',
+        // The identity stays `/app/` on purpose: it is the key the browser used
+        // to install the app, and changing it would orphan every existing
+        // install. Only the entry point moved.
         id: '/app/',
         // `any` keeps the rounded-square artwork; `maskable` is full bleed with
         // the mark inside the 80% safe circle, so Android's round/squircle

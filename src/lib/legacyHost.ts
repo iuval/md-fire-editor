@@ -10,7 +10,7 @@
  * `/__/auth/*` there. Redirecting it would break sign-in.
  */
 
-const CANONICAL_ORIGIN = 'https://firemd.app/app'
+const CANONICAL_ORIGIN = 'https://firemd.app'
 
 const ALIAS_HOSTS = new Set(['md-sync-app.web.app', 'www.firemd.app'])
 
@@ -24,8 +24,7 @@ export interface LocationLike {
 /** Absolute app URL for an alias host, or `null` when already on the app origin. */
 export function canonicalRedirect(location: LocationLike): string | null {
   if (!ALIAS_HOSTS.has(location.hostname.toLowerCase())) return null
-  // The app lives at /app/; `/` is the landing page, so a deep link from an alias
-  // host has to keep pointing at the app itself.
-  const path = location.pathname === '/' ? '/' : location.pathname.replace(/^\/app/, '')
-  return `${CANONICAL_ORIGIN}${path}${location.search}${location.hash}`
+  // `/` is the app, so a deep link only needs the canonical origin: the path,
+  // the query (`?note=`, `?desktop=`) and the hash travel unchanged.
+  return `${CANONICAL_ORIGIN}${location.pathname}${location.search}${location.hash}`
 }
