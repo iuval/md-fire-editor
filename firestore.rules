@@ -310,7 +310,7 @@ service cloud.firestore {
           // Owner: sharing, moving between folders, or content. Sharing is part
           // of the free tier; the paid part is usage, not access.
           (isAclOwner(resource.data)
-            && ownerUpdateValid(resource.data, request.resource.data))
+            && ownerUpdateValid(request.resource.data))
           // Editor / link-editor: content only.
           || (canWrite(aclOf(resource.data)) && contentOnlyChange())
           // Any writer of the folder may resync an inheriting note's ACL copy
@@ -337,8 +337,11 @@ service cloud.firestore {
     }
 
     // Owner edits keep the note consistent: an inheriting note must mirror its
-    // folder, an own-ACL note must keep the owner as owner.
-    function ownerUpdateValid(current, next) {
+    // folder, an own-ACL note must keep the owner as owner. Only the incoming
+    // document matters here, so the rule takes one argument: the previous
+    // document was declared and never read, which the compiler warns about on
+    // every deploy.
+    function ownerUpdateValid(next) {
       return (next.aclSource == 'own' && next.roles[uid()] == 'owner' && uid() in next.memberIds)
         || (next.aclSource == 'folder'
           && next.folderId != null
