@@ -3645,6 +3645,17 @@ body.tree-dragging .root-drop {
   color: light-dark(var(--color-muted), var(--color-muted-dark));
 }
 
+/* The build stamp. Mono and a step quieter than the email above it: it is a
+   fact to read off, not a line of the account. */
+.settings-version {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
+
 .settings-tab {
   display: flex;
   align-items: center;

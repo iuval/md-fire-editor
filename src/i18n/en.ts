@@ -298,6 +298,7 @@ export const en = {
     heading: 'Settings',
     sections: 'Settings sections',
     back: 'Back to settings',
+    version: 'FireMD {version}',
     tabs: {
       account: 'Account',
       appearance: 'Appearance',

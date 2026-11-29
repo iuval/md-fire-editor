@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+/**
+ * The version the settings panel shows. Read here, not in the component, so the
+ * string in the UI is always the one this build was cut from: `package.json` is
+ * the only place it is written (see `src/lib/version.ts`).
+ */
+const version = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+).version as string
 
 /**
  * `src/App.tsx` is a shell that dynamically imports the app tree, so the boot
@@ -30,6 +40,9 @@ function preloadAppTree(): Plugin {
 }
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+  },
   resolve: {
     alias: [
       {

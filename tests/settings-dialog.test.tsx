@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { SettingsDialog, type SettingsTab } from '../src/components/SettingsDialog'
+import { APP_VERSION, resolveVersion } from '../src/lib/version.ts'
 import { t } from '../src/i18n/index.ts'
 
 let roots: Root[] = []
@@ -176,5 +177,38 @@ describe('settings, phone', () => {
     act(() => buttonByText('VVault').click())
     act(() => document.querySelector<HTMLButtonElement>('.settings-head .icon-btn')!.click())
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
+ * La versión va en el panel porque es lo primero que se pregunta cuando algo se
+ * comporta distinto en dos dispositivos: los dos tienen la misma app abierta,
+ * pero no el mismo build.
+ */
+describe('settings version', () => {
+  it('falls back to "dev" when the bundle carries no version', () => {
+    expect(resolveVersion('0.1.0')).toBe('0.1.0')
+    expect(resolveVersion(' 0.1.0 ')).toBe('0.1.0')
+    expect(resolveVersion('')).toBe('dev')
+    expect(resolveVersion(undefined)).toBe('dev')
+  })
+
+  it('shows the build version under the account on desktop', () => {
+    mount()
+    const line = document.querySelector('.settings-identity .settings-version')
+    expect(line, 'version sits in the panel identity').not.toBeNull()
+    expect(line?.textContent).toBe(t('settings.version', { version: APP_VERSION }))
+    // Still there after switching sections: it describes the app, not a tab.
+    act(() => tabsByRole()[1].click())
+    expect(document.querySelector('.settings-version')?.textContent).toBe(
+      t('settings.version', { version: APP_VERSION })
+    )
+  })
+
+  it('shows it on the phone list too, next to the name', () => {
+    mount({ mobile: true })
+    expect(document.querySelector('.settings-version')?.textContent).toBe(
+      t('settings.version', { version: APP_VERSION })
+    )
   })
 })

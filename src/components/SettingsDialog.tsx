@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Modal } from './Modal'
+import { APP_VERSION } from '../lib/version.ts'
 import { useT } from '../i18n/index.ts'
 
 export interface SettingsTab {
@@ -122,6 +123,7 @@ export function SettingsDialog({
             <div className="settings-identity">
               <span className="settings-identity-name">{title}</span>
               {subtitle && <span className="settings-identity-sub">{subtitle}</span>}
+              <VersionLine />
             </div>
             <div className="settings-list">
               {tabs.map((tab) => (
@@ -157,6 +159,7 @@ export function SettingsDialog({
           <div className="settings-identity">
             <span className="settings-identity-name">{title}</span>
             {subtitle && <span className="settings-identity-sub">{subtitle}</span>}
+            <VersionLine />
           </div>
           <div
             className="settings-tabs"
@@ -201,4 +204,14 @@ export function SettingsDialog({
       </div>
     </Modal>
   )
+}
+
+/**
+ * Which build this is. It lives under the account on both layouts and is not a
+ * section of its own: nobody opens settings to read a number, but it is what
+ * someone is asked for when a report sounds like "it works on my machine".
+ */
+function VersionLine() {
+  const t = useT()
+  return <span className="settings-version">{t('settings.version', { version: APP_VERSION })}</span>
 }
