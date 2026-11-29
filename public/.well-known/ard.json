@@ -1,0 +1,27 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:firemd.app:server:firemd-mcp",
+      "displayName": "FireMD notes",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://firemd.app/agent.md",
+      "capabilities": [
+        "notes_list",
+        "notes_read",
+        "notes_patch",
+        "notes_append",
+        "notes_search",
+        "notes_create",
+        "tags_list",
+        "folders_list"
+      ],
+      "description": "Read and edit the user's Markdown notes. The MCP server ships with the CLI and runs locally under the user's own session, so Firestore rules apply to an agent exactly as they do to a person: there are no service keys and no bypass. This URL is the integration guide, which documents login, every command, permissions and exit codes.",
+      "representativeQueries": [
+        "find my notes about the film script",
+        "append today's meeting notes to my daily note",
+        "search my notes for anything tagged invoice",
+        "list the folders in my workspace"
+      ]
+    }
+  ]
+}
