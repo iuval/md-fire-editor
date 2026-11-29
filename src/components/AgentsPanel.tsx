@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Bot, Check, Pencil, X } from 'lucide-react'
+import { Bot, Check, Copy, Pencil, X } from 'lucide-react'
 import { roleLabel, type Folder, type Role } from '../lib/notes'
 import { cleanAgentName, MAX_AGENT_NAME, type Agent } from '../lib/agents'
+import { AGENT_GUIDE_URL, AGENT_PROMPT } from '../lib/agentPrompt'
 import { t, useT } from '../i18n/index.ts'
 
 interface AgentsPanelProps {
@@ -40,6 +41,21 @@ export function AgentsPanel({ agents, error: listError, folders, onRename, onLin
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  /**
+   * The prompt is the whole onboarding: the agent reads `/agent.md` and asks the
+   * user only for what its environment cannot provide. One button, no secret.
+   */
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(AGENT_PROMPT)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setError(t('agents.copyFailed'))
+    }
+  }
 
   const [uid, setUid] = useState('')
   const [folderId, setFolderId] = useState(folders[0]?.id ?? '')
@@ -104,7 +120,7 @@ export function AgentsPanel({ agents, error: listError, folders, onRename, onLin
     <div className="agents-panel-root">
       <p className="share-hint-box">
         {t('agents.intro')}{' '}
-        <a href="https://firemd.app/agent.md" target="_blank" rel="noreferrer">
+        <a href={AGENT_GUIDE_URL} target="_blank" rel="noreferrer">
           firemd.app/agent.md
         </a>
         .
@@ -175,6 +191,30 @@ export function AgentsPanel({ agents, error: listError, folders, onRename, onLin
           ))}
         </ul>
       )}
+
+      <section className="agent-prompt" aria-labelledby="agent-prompt-title">
+        <p id="agent-prompt-title" className="agent-prompt-title">
+          {t('agents.giveTitle')}
+        </p>
+        <p className="hint">{t('agents.giveHelp')}</p>
+        <pre className="agent-prompt-text">{AGENT_PROMPT}</pre>
+        <div className="row">
+          <button className="btn" onClick={() => void copyPrompt()}>
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {t('agents.copyPrompt')}
+          </button>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? t('agents.copied') : ''}
+          </span>
+        </div>
+      </section>
+
+      <p className="hint">
+        {t('agents.syncApp')}{' '}
+        <a href="/downloads/" target="_blank" rel="noreferrer">
+          {t('agents.syncAppLink')}
+        </a>
+      </p>
 
       <details className="agent-anon">
         <summary>{t('agents.anonTitle')}</summary>

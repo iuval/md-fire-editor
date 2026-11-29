@@ -72,6 +72,24 @@
         ]
       },
       {
+        "source": "/downloads/*.dmg",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-apple-diskimage"
+          }
+        ]
+      },
+      {
+        "source": "/downloads/*.@(exe|msi)",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/octet-stream"
+          }
+        ]
+      },
+      {
         "source": "**/*.@(js|css|woff2|png|svg|webp|ico)",
         "headers": [
           {

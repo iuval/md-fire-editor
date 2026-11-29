@@ -130,6 +130,14 @@ describe('agent.md', () => {
     expect(agent).toMatch(/--prune/)
   })
 
+  it('gives an agent with no files or browser a way to ask', () => {
+    // The handoff prompt (Settings → Connected agents) only tells the agent to
+    // follow this page, so these two escapes have to be written here.
+    expect(agent).toContain('ask the user for the path')
+    expect(agent).toContain('~/.config/firemd/credentials.json')
+    expect(agent).toMatch(/`FIREMD_ID_TOKEN` is for tests/)
+  })
+
   it('says how the CLI finds the public Firebase key', () => {
     // `firemd login` is the first documented step: it must not require an
     // export the reader was never told about.
@@ -154,6 +162,7 @@ describe('public surfaces stay plain', () => {
       'landing/index.html',
       'public/llms.txt',
       'public/agent.md',
+      'public/downloads/index.html',
     ]
     for (const file of files) {
       const body = readFileSync(resolve(ROOT, file), 'utf8')

@@ -37,7 +37,23 @@ jobs:
         working-directory: desktop
         run: cargo test
 
-      - name: Build
+      # macOS ships one DMG per architecture: Apple Silicon and Intel. The
+      # runner is Apple Silicon, so the Intel build is a cross-compile, which is
+      # supported by the macOS SDK once the Rust target is installed.
+      - name: Rust targets for both Mac architectures
+        if: matrix.os == 'macos-latest'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build (macOS, both architectures)
+        if: matrix.os == 'macos-latest'
+        working-directory: desktop
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            npx --yes @tauri-apps/cli@2 build --target "$target" --bundles ${{ matrix.bundles }}
+          done
+
+      - name: Build (Windows)
+        if: matrix.os == 'windows-latest'
         working-directory: desktop
         run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }}
 
@@ -50,3 +66,5 @@ jobs:
             desktop/target/release/bundle/nsis/*.exe
             desktop/target/release/bundle/dmg/*.dmg
             desktop/target/release/bundle/macos/*.app
+            desktop/target/*/release/bundle/dmg/*.dmg
+            desktop/target/*/release/bundle/macos/*.app

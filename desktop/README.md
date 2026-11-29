@@ -54,18 +54,38 @@ Requiere Rust estable y Node 24 (el CLI de Tauri se usa con `npx`, no hace falta
 ```bash
 cd desktop
 npx --yes @tauri-apps/cli@2 dev     # desarrollo, con recarga
-npx --yes @tauri-apps/cli@2 build   # instalables
+npx --yes @tauri-apps/cli@2 build   # instalable de esta máquina
+
+# macOS: un DMG por arquitectura. El de Intel compila desde Apple Silicon.
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg
+npx --yes @tauri-apps/cli@2 build --target x86_64-apple-darwin --bundles dmg
 ```
 
 Salidas de `build`:
 
 | Sistema | Archivo |
 | --- | --- |
-| macOS | `target/release/bundle/macos/FireMD Sync.app` y `.../dmg/FireMD Sync_0.1.0_aarch64.dmg` |
+| macOS, Apple Silicon | `target/aarch64-apple-darwin/release/bundle/dmg/FireMD Sync_0.1.0_aarch64.dmg` |
+| macOS, Intel | `target/x86_64-apple-darwin/release/bundle/dmg/FireMD Sync_0.1.0_x64.dmg` |
+| macOS, sin `--target` | `target/release/bundle/dmg/FireMD Sync_0.1.0_<arch>.dmg` |
 | Windows | `target/release/bundle/msi/*.msi` y `.../nsis/*-setup.exe` |
 
 Windows se compila **en Windows** (o con el workflow de CI). El `.dmg`/`.app` no está firmado:
 al abrirlo por primera vez Gatekeeper avisa; firmar requiere cuenta Apple Developer (USD 99/año).
+
+### Publicarlos en el sitio
+
+`scripts/downloads.mjs` corre en el `postbuild` del repo principal: copia lo que haya en
+`target/release/bundle` y en `target/<triple>/release/bundle` a `dist/downloads/`, con nombres
+estables (`FireMD-Sync-latest-aarch64.dmg`, `...-latest-x64.dmg`), y escribe el manifiesto con
+tamaño y sha256 que lee `/downloads/`. Los binarios no se versionan.
+
+```bash
+# después de compilar las dos arquitecturas de macOS (y Windows, si aplica)
+cd .. && npm run build
+firebase deploy --only hosting
+```
 
 ## Cómo funciona
 

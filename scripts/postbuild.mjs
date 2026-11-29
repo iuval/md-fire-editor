@@ -34,4 +34,9 @@ copyFileSync(landing, join(infoDir, 'index.html'))
 // app from its retired path; firebase.json redirects that path home.
 if (existsSync(join(dist, 'app'))) rmSync(join(dist, 'app'), { recursive: true })
 
+// Desktop installers are build artifacts, not source: copy whatever `desktop/`
+// produced and write the manifest `/downloads/` reads.
+const { publishDownloads } = await import('./downloads.mjs')
+publishDownloads()
+
 console.log('postbuild: / is the app, /info/ is the page that explains it')

@@ -37,6 +37,8 @@ CLI's credentials.
   and VAT at checkout. There is no subscription: you add credit and it is spent on usage.
 - [Pricing](https://firemd.app/pricing): the full per-unit tariff, the packs, the free tier
   and the FAQ.
+- [Apps](https://firemd.app/downloads/): the desktop sync app and the phone install, for a
+  user who wants local folders without an agent.
 
 ## Site
 

@@ -19,6 +19,10 @@ The CLI ships with FireMD (`agent/cli.mjs`). It is not published to a public reg
 and the source repository is private while the product is in beta, so there is no public
 download command to copy here.
 
+If you do not have these files, ask the user for the path to their FireMD checkout, or for
+the CLI package they downloaded. Do not guess an install command and do not look for this
+CLI on a public registry: it is not published yet.
+
 It needs **Node 20 or newer**. To avoid typing the path, set an alias:
 
 ```bash
@@ -75,6 +79,10 @@ export FIREMD_ID_TOKEN="<token>"
 
 An external token does not refresh: it expires in one hour. This is the last resort, for
 tests and CI. With it, `firemd whoami` prints `(token externo)` instead of an email.
+
+If you have no browser, ask the user to run `firemd login` on a machine that does, and to
+copy `~/.config/firemd/credentials.json` (mode 0600) to the same path on yours.
+`FIREMD_ID_TOKEN` is for tests, not for a real session.
 
 ### Anonymous agent mode (optional)
 
@@ -259,6 +267,9 @@ cloud listing came back complete (fewer than 200 notes), because from a full pag
 cannot tell "deleted" from "past the cap". When it skips, it says so.
 
 This is the cheapest way to work with many notes: a local `grep` costs no reads per note.
+
+The same two-way sync ships as a desktop app for users who do not want a terminal:
+https://firemd.app/downloads/ (macOS and Windows, no agent required).
 
 ---
 

@@ -89,7 +89,7 @@ describe('the explanation page at /info/', () => {
 
   it('declares itself canonical at /info/ and links the legal pages', () => {
     expect(landing).toContain('<link rel="canonical" href="https://firemd.app/info/" />')
-    for (const href of ['/pricing/', '/terms/', '/privacy/', '/refund/', '/agent.md']) {
+    for (const href of ['/pricing/', '/terms/', '/privacy/', '/refund/', '/downloads/', '/agent.md']) {
       expect(landing).toContain(`href="${href}"`)
     }
   })

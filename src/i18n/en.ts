@@ -542,6 +542,14 @@ export const en = {
     heading: 'Connected agents',
     intro:
       'Every CLI session that signs in with your account shows up here. Rename it from the app or with `firemd name`; the id never changes. The agent guide is at',
+    giveTitle: 'Give this to your agent',
+    giveHelp:
+      'Copy the prompt and paste it into your agent. It reads the guide and asks you only for what it cannot get on its own.',
+    copyPrompt: 'Copy prompt',
+    copied: 'Copied',
+    copyFailed: 'Could not copy. Select the text and copy it by hand.',
+    syncApp: 'Only want your notes synced with a local folder, without an agent?',
+    syncAppLink: 'Download FireMD Sync.',
     listError:
       'The list could not load: {message}. If you just updated the app, the new rules are not published yet.',
     empty: 'No agents yet. Install the CLI and run `firemd login`: it registers itself.',

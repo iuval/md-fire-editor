@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { AgentsPanel } from '../src/components/AgentsPanel'
+import { AGENT_PROMPT } from '../src/lib/agentPrompt'
 import type { Agent } from '../src/lib/agents'
 
 let root: Root | null = null
@@ -105,6 +106,33 @@ describe('lista de agentes', () => {
     })
     expect(onRename).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('The name cannot be empty')
+  })
+
+  it('muestra el prompt para entregar al agente y lo copia', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+
+    mount([])
+    expect(document.querySelector('.agent-prompt-text')?.textContent).toBe(AGENT_PROMPT)
+
+    const copy = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.includes('Copy prompt')
+    )
+    expect(copy).toBeTruthy()
+
+    await act(async () => {
+      copy!.click()
+    })
+
+    expect(writeText).toHaveBeenCalledWith(AGENT_PROMPT)
+    expect(document.body.textContent).toContain('Copied')
+  })
+
+  it('ofrece la app de escritorio como alternativa sin agente', () => {
+    mount([])
+    const link = document.querySelector<HTMLAnchorElement>('a[href="/downloads/"]')
+    expect(link).not.toBeNull()
+    expect(link!.textContent).toContain('Download FireMD Sync')
   })
 
   it('deja el pareado anónimo plegado', () => {
