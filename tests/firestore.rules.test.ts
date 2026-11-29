@@ -752,6 +752,83 @@ describe('folders: emptying a folder that holds other people\'s notes', () => {
   })
 })
 
+/**
+ * Deleting a folder starts by reading what has to move: its notes and its
+ * subfolders. Those reads were filtered by `folderId`/`parentId` alone, and the
+ * rules deny that — `uid() in memberIds` is only provable from an
+ * `array-contains` filter, so the delete failed with "Missing or insufficient
+ * permissions" before it touched a single note, and the folder could never be
+ * removed. The queries now carry the membership constraint and filter the folder
+ * in memory; these tests pin both halves of that.
+ */
+describe('folders: reading what a delete has to move', () => {
+  const sharedRoles = { memberIds: [OWNER, EDITOR], roles: { [OWNER]: 'owner', [EDITOR]: 'editor' } }
+  const myNotes = (who: string) =>
+    query(collection(db(who), 'notes'), where('memberIds', 'array-contains', who))
+  const myFolders = (who: string) =>
+    query(collection(db(who), 'folders'), where('memberIds', 'array-contains', who))
+
+  async function seedFolderWithNotes() {
+    await seedFolder('f1', sharedRoles)
+    await seedNote('n1', { folderId: 'f1', aclSource: 'folder', ...sharedRoles })
+    await seedNote('n2', {
+      ownerId: EDITOR,
+      folderId: 'f1',
+      aclSource: 'folder',
+      ...sharedRoles,
+    })
+  }
+
+  it('a folder filter on its own is denied', async () => {
+    await seedFolderWithNotes()
+    const q = query(collection(db(OWNER), 'notes'), where('folderId', '==', 'f1'))
+    await assertFails(getDocs(q))
+  })
+
+  it('a parent filter on its own is denied', async () => {
+    await seedFolder('f1')
+    const q = query(collection(db(OWNER), 'folders'), where('parentId', '==', 'f1'))
+    await assertFails(getDocs(q))
+  })
+
+  it('the owner lists the notes of a folder it owns', async () => {
+    await seedFolderWithNotes()
+    const snap = await assertSucceeds(getDocs(myNotes(OWNER)))
+    expect(snap.docs.filter((d) => d.data().folderId === 'f1')).toHaveLength(2)
+  })
+
+  it('the owner lists the subfolders of a folder it owns', async () => {
+    await seedFolder('f1')
+    await seedFolder('f2', { parentId: 'f1' })
+    const snap = await assertSucceeds(getDocs(myFolders(OWNER)))
+    expect(snap.docs.filter((d) => d.data().parentId === 'f1')).toHaveLength(1)
+  })
+
+  it('a whole delete goes through: detach every note, re-attach the children, drop the folder', async () => {
+    await seedFolderWithNotes()
+    await seedFolder('f2', { parentId: 'f1' })
+
+    const notes = await assertSucceeds(getDocs(myNotes(OWNER)))
+    const inFolder = notes.docs.filter((d) => d.data().folderId === 'f1')
+    expect(inFolder).toHaveLength(2)
+    for (const docSnap of inFolder) {
+      await assertSucceeds(
+        updateDoc(docSnap.ref, {
+          ...rootPatch({ ownerId: docSnap.data().ownerId }),
+          updatedAt: ts(),
+        })
+      )
+    }
+
+    const folders = await assertSucceeds(getDocs(myFolders(OWNER)))
+    const children = folders.docs.filter((d) => d.data().parentId === 'f1')
+    expect(children).toHaveLength(1)
+    await assertSucceeds(updateDoc(children[0].ref, { parentId: null, updatedAt: ts() }))
+
+    await assertSucceeds(deleteDoc(doc(db(OWNER), 'folders', 'f1')))
+  })
+})
+
 describe('collaboration sub-collections respect roles', () => {
   const block = (overrides: Record<string, unknown> = {}) => ({
     v: 1,

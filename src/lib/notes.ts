@@ -15,8 +15,9 @@ import {
   where,
   writeBatch,
   type DocumentReference,
+  type Firestore,
 } from 'firebase/firestore'
-import { db } from '../firebase'
+import { auth, db } from '../firebase'
 import { postBody, proxyEnabled } from './proxy'
 import {
   applyLocalOrder,
@@ -863,11 +864,27 @@ export async function settleWrites<T>(
   }
 }
 
+/**
+ * A workspace-wide list the rules will let through.
+ *
+ * Rules prove `uid() in memberIds` from an `array-contains` filter and from
+ * nothing else: a query without it is denied even when every document it would
+ * return lists the caller (`tests/firestore.rules.test.ts` pins that). So the
+ * constraint is always there and the folder filter is applied in memory — the
+ * same shape the agent CLI uses. Adding `folderId ==` to the query would need a
+ * composite index for one destructive action that already reads the workspace.
+ */
+function myDocs(database: Firestore, kind: 'notes' | 'folders', uid: string) {
+  return query(collection(database, kind), where('memberIds', 'array-contains', uid))
+}
+
 /** Remove the folder, moving its notes back to the root first. */
 export async function deleteFolder(folderId: string): Promise<void> {
   if (isLocalMode()) return deleteLocalFolder(folderId)
   if (!db) return
   const database = db
+  const uid = auth?.currentUser?.uid
+  if (!uid) return
   type Write = { ref: DocumentReference; patch: Record<string, unknown> }
   const commit = (writes: Write[]) => {
     const batch = writeBatch(database)
@@ -876,16 +893,16 @@ export async function deleteFolder(folderId: string): Promise<void> {
   }
   const one = ({ ref, patch }: Write) => updateDoc(ref, patch)
 
-  const notesSnap = await getDocs(
-    query(collection(database, 'notes'), where('folderId', '==', folderId))
-  )
+  const notesSnap = await getDocs(myDocs(database, 'notes', uid))
   const stranded = await settleWrites(
-    notesSnap.docs.map(
-      (docSnap): Write => ({
-        ref: docSnap.ref,
-        patch: { ...rootPatch(docSnap.data()), updatedAt: serverTimestamp() },
-      })
-    ),
+    notesSnap.docs
+      .filter((docSnap) => docSnap.data().folderId === folderId)
+      .map(
+        (docSnap): Write => ({
+          ref: docSnap.ref,
+          patch: { ...rootPatch(docSnap.data()), updatedAt: serverTimestamp() },
+        })
+      ),
     commit,
     one
   )
@@ -898,17 +915,18 @@ export async function deleteFolder(folderId: string): Promise<void> {
   // not touch keeps pointing at the deleted folder instead, and the tree already
   // renders orphans at the root: nothing is lost and nobody's folder moves
   // without permission.
-  const childSnap = await getDocs(
-    query(collection(database, 'folders'), where('parentId', '==', folderId))
-  )
-  if (!childSnap.empty) {
+  const childSnap = await getDocs(myDocs(database, 'folders', uid))
+  const children = childSnap.docs.filter((child) => child.data().parentId === folderId)
+  if (children.length > 0) {
     const parentId =
       (await getDoc(doc(database, 'folders', folderId))).data()?.parentId ?? null
     await settleWrites(
-      childSnap.docs.map((child): Write => ({
-        ref: child.ref,
-        patch: { parentId, updatedAt: serverTimestamp() },
-      })),
+      children.map(
+        (child): Write => ({
+          ref: child.ref,
+          patch: { parentId, updatedAt: serverTimestamp() },
+        })
+      ),
       commit,
       one
     )
@@ -974,8 +992,12 @@ export async function updateFolderSharing(
 
 async function propagateFolderAcl(folderId: string, acl: Acl): Promise<void> {
   if (!db) return
-  const snap = await getDocs(query(collection(db, 'notes'), where('folderId', '==', folderId)))
-  const stale = snap.docs.filter((d) => d.data().aclSource === 'folder')
+  const uid = auth?.currentUser?.uid
+  if (!uid) return
+  const snap = await getDocs(myDocs(db, 'notes', uid))
+  const stale = snap.docs.filter(
+    (d) => d.data().folderId === folderId && d.data().aclSource === 'folder'
+  )
   if (stale.length === 0) return
 
   const batch = writeBatch(db)
