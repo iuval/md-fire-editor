@@ -359,6 +359,9 @@ export function Sidebar({
           className={`file-item${note.id === activeId ? ' active' : ''}`}
           onClick={() => onSelect(note.id)}
           aria-current={note.id === activeId ? 'true' : undefined}
+          // The row is the panel's width now, so a long name truncates: the
+          // tooltip is what keeps the whole name reachable.
+          title={title}
           style={{ paddingLeft: padLeft }}
         >
           <span className="file-name">

@@ -226,6 +226,10 @@ function NoteDocument({
       <DocCrumbs folderId={note.folderId} folders={folders} />
       <input
         ref={titleRef}
+        // Chrome reports a form field without an id or a name, and password
+        // managers key on the name: it is one attribute for both.
+        id="note-title"
+        name="note-title"
         className="inline-title"
         value={title}
         onChange={(event) => handleTitleChange(event.target.value)}
