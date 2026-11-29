@@ -55,7 +55,8 @@ scrolling, and long names truncate at the panel edge with no ellipsis. *Evidence
 dominated by a **0.3303** shift at **1163ms** whose impacted nodes are `UL`, `PRE`, `H1`, `H2`, `P`
 inside the ProseMirror doc — the content is painted, then re-rendered. LCP **1077ms** with **1073ms**
 of it render delay. *Evidence:* `CLSCulprits`, `NAVIGATION_0` (observed, no throttling).
-**Fix in P8 (`optimize`), mitigated in P2.**
+**Closed in P8** — the symptom, not the stated mechanism: CLS 0.00 across six cold traces, with no
+shift entry touching the editor contents. See *P8 resolution* below for what is and is not proven.
 
 ### High — correct but not usable by assistive tech
 
@@ -119,7 +120,7 @@ about scope.
 **A17 · Contrast is verified for one design only.** Score 1.0 for `nordico` in dark. Twelve designs ×
 two appearances = **24 combinations**, each derived independently — no sweep exists. The invariant
 (≥7:1 body, ≥4.5:1 muted) is enforced in `theme.ts`, so this should be a cheap **test**, not a
-manual audit. **Fix in P8 (new test), gate in P4.**
+manual audit. **Done in P8** — the 24-combination sweep lives in `tests/theme.test.ts`.
 
 ---
 
@@ -172,8 +173,13 @@ looks designed — the two offset squares of the theme cards — is buried two d
 **A4 is closed, and not by a new fix.** Six cold traces of the text-note route — service worker
 unregistered, no network or CPU throttling, three runs on each side of the change — report **CLS
 0.00**, and no layout-shift entry in the series touches the ProseMirror doc. The only entry above
-zero anywhere is the tab close button appearing, **0.00003**. Open question 1 guessed the mechanism
-right (content painted, then the editor re-rendered it); P2's reserve is what removed it.
+zero anywhere is the tab close button appearing, **0.00003**.
+
+The mechanism in open question 1 (content painted, then the editor re-rendered it) is consistent
+with what the traces show, but what is *measured* is the absence of the shift, not its cause. The
+reserve that P2 added is the plausible fix; it was not isolated against the alternative. A4 is
+closed on evidence that the reader no longer gets re-laid-out, and on the honest note that the
+diagnosis was never separately proven.
 
 **A17 is closed as a test**, which is what it asked for: `tests/theme.test.ts` resolves all 12
 presets × 2 appearances and asserts ≥7:1 body, ≥4.5:1 muted on each tinted surface, and ≥4.5:1 accent
@@ -204,9 +210,9 @@ shares its top edge with the surface (fallback top 136.5px, surface top 136.5px,
 
 ## Open questions for the re-rank
 
-1. **A4 is the only finding whose cause is not proven.** The culprit nodes are the editor contents;
-   the likely mechanism is "plain HTML/text painted, then ProseMirror mounts". Confirm before P8,
-   because the fix could be as cheap as not painting the body until the editor mounts.
+1. ~~**A4 is the only finding whose cause is not proven.**~~ **Closed in P8.** The symptom is gone
+   (CLS 0.00, six cold traces). The cause was never isolated — see *P8 resolution* — so if the shift
+   ever returns, start from the culprit nodes again rather than from the assumed mechanism.
 2. **A8 + A16 pull in opposite directions.** Distilling the Appearance surface removes the app's one
    distinctive motif (the offset squares) from where it is easiest to see; the direction doc says that
    motif should move to presence. Decide the order now: motif to the margin first, or shrink the cards
