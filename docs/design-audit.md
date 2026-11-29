@@ -198,7 +198,7 @@ Applied in one pass; every item below is backed by a re-measurement, not by the 
 | A13 | **re-scoped** | the 660px height is deliberate (`index.css` comment); added a facts row instead | Account tab shows notes · folders · plan in mono |
 | A14 | **fixed** | `theme.obsidiana` name “Obsidian” → **“Violet”** | card label reads Violet |
 | A15 | **not a defect** | the repeating `h1` is inside the markdown body | — |
-| A16 | **open** | belongs to P5 (D4/D9) | — |
+| A16 | **half done** | D9 shipped: the note margin prints `v{n}` + the last edit date in mono (role=note; container-query hide below measure+margin). D4 stays open: a per-note cost cannot be shown honestly because usage is accounted per account, not per note | margin measured at x=888, 96px wide, mono 10.5px; gone at 390 and in split panes |
 | A17 | **already covered** | `tests/theme.test.ts:130+` sweeps 12 presets × 2 appearances for text/muted/accent/semantic contrast | 24 combinations asserted in CI |
 
 ### Two things the audit got wrong, and why it matters
