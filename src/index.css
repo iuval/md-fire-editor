@@ -169,32 +169,32 @@
 
 html[data-theme-fade] {
   transition:
-    --color-bg 160ms ease,
-    --color-bg-dark 160ms ease,
-    --color-bg-2 160ms ease,
-    --color-bg-2-dark 160ms ease,
-    --color-bg-3 160ms ease,
-    --color-bg-3-dark 160ms ease,
-    --color-page 160ms ease,
-    --color-page-dark 160ms ease,
-    --color-text 160ms ease,
-    --color-text-dark 160ms ease,
-    --color-muted 160ms ease,
-    --color-muted-dark 160ms ease,
-    --color-border 160ms ease,
-    --color-border-dark 160ms ease,
-    --color-accent 160ms ease,
-    --color-accent-dark 160ms ease,
-    --color-accent-ink 160ms ease,
-    --color-accent-ink-dark 160ms ease,
-    --color-accent-solid 160ms ease,
-    --color-accent-solid-dark 160ms ease,
-    --color-danger 160ms ease,
-    --color-danger-dark 160ms ease,
-    --color-success 160ms ease,
-    --color-success-dark 160ms ease,
-    --color-warning 160ms ease,
-    --color-warning-dark 160ms ease,
+    --color-bg var(--motion-base) var(--ease-out),
+    --color-bg-dark var(--motion-base) var(--ease-out),
+    --color-bg-2 var(--motion-base) var(--ease-out),
+    --color-bg-2-dark var(--motion-base) var(--ease-out),
+    --color-bg-3 var(--motion-base) var(--ease-out),
+    --color-bg-3-dark var(--motion-base) var(--ease-out),
+    --color-page var(--motion-base) var(--ease-out),
+    --color-page-dark var(--motion-base) var(--ease-out),
+    --color-text var(--motion-base) var(--ease-out),
+    --color-text-dark var(--motion-base) var(--ease-out),
+    --color-muted var(--motion-base) var(--ease-out),
+    --color-muted-dark var(--motion-base) var(--ease-out),
+    --color-border var(--motion-base) var(--ease-out),
+    --color-border-dark var(--motion-base) var(--ease-out),
+    --color-accent var(--motion-base) var(--ease-out),
+    --color-accent-dark var(--motion-base) var(--ease-out),
+    --color-accent-ink var(--motion-base) var(--ease-out),
+    --color-accent-ink-dark var(--motion-base) var(--ease-out),
+    --color-accent-solid var(--motion-base) var(--ease-out),
+    --color-accent-solid-dark var(--motion-base) var(--ease-out),
+    --color-danger var(--motion-base) var(--ease-out),
+    --color-danger-dark var(--motion-base) var(--ease-out),
+    --color-success var(--motion-base) var(--ease-out),
+    --color-success-dark var(--motion-base) var(--ease-out),
+    --color-warning var(--motion-base) var(--ease-out),
+    --color-warning-dark var(--motion-base) var(--ease-out),
     color-scheme 0s;
 }
 
@@ -247,6 +247,12 @@ html[data-theme-fade] {
   --color-warning-dark: #e8b45a;
   --radius-control: 4px;
   --radius-panel: 7px;
+  /* One duration per job and one easing for all of them. `ease` at four
+     different durations is how a UI starts feeling like several UIs. */
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --motion-slow: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* The reading measure: 36rem is ≈73 characters at the 16px body, which is the
      middle of the 60–75 range DESIGN.md §3 requires. `rem`, not `em`: an `em`
      measure is resolved against the element's own font size, so the 29.6px note
@@ -332,7 +338,7 @@ button {
      it is open, so the total width stays 240 and collapsing animates one
      property. Phones override both (the drawer has no rail). */
   margin-left: calc(-1 * var(--rail-w, 44px));
-  transition: margin-left 0.16s ease, visibility 0.16s ease;
+  transition: margin-left var(--motion-base) var(--ease-out), visibility var(--motion-base) var(--ease-out);
 }
 
 /* Off-canvas must also leave the tab order: aria-hidden alone still lets
@@ -385,7 +391,7 @@ button {
   bottom: 0;
   width: 2px;
   background: transparent;
-  transition: background 0.12s ease;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 
 /* Hover feedback is a neutral, heavier line: no accent highlight anywhere. */
@@ -877,7 +883,7 @@ button {
   inset: 0;
   margin: auto;
   background: light-dark(var(--color-border), var(--color-border-dark));
-  transition: background 0.12s ease;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 
 .split--row > .split-divider::after {
@@ -1623,7 +1629,7 @@ body.tab-dragging .pane-drop {
      `accent-solid` values exist to carry white text and are only 1.9:1 against
      the dark track, too weak to read as a bar. */
   background: light-dark(var(--color-accent), var(--color-accent-dark));
-  transition: width 160ms ease;
+  transition: width var(--motion-base) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1994,7 +2000,7 @@ body.tab-dragging .pane-drop {
   opacity: 0;
   transform: translateY(6px);
   pointer-events: none;
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .editor-toolbar.is-visible {
@@ -2165,7 +2171,7 @@ body.tab-dragging .pane-drop {
 .chev {
   flex-shrink: 0;
   color: light-dark(var(--color-muted), var(--color-muted-dark));
-  transition: transform 0.12s ease;
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 
 .chev.open {
@@ -2794,7 +2800,7 @@ body.tab-dragging .pane-drop {
   height: 100%;
   border-radius: 999px;
   background: light-dark(var(--color-accent-solid), var(--color-accent-solid-dark));
-  transition: width 180ms ease;
+  transition: width var(--motion-base) var(--ease-out);
 }
 
 .quota-card.is-soft .quota-fill {
@@ -3298,7 +3304,7 @@ body.tab-dragging .pane-drop {
     margin-left: 0;
     visibility: hidden;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.25);
-    transition: transform 0.16s ease, visibility 0.16s ease;
+    transition: transform var(--motion-base) var(--ease-out), visibility var(--motion-base) var(--ease-out);
   }
 
   .sidebar-resizer {
@@ -3648,7 +3654,7 @@ body.tab-dragging .pane-drop {
 
 .settings.is-mobile .settings-title {
   padding-left: 10px;
-  font-size: 17px;
+  font-size: 15px;
 }
 
 .settings.is-mobile .settings-content {
@@ -3939,7 +3945,7 @@ body.tab-dragging .pane-drop {
 .theme-advanced > summary::after {
   content: '▾';
   font-size: 10.5px;
-  transition: transform 120ms ease;
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 
 .theme-advanced[open] > summary::after {
@@ -4709,7 +4715,7 @@ body.tab-dragging .pane-drop {
 .doc--canvas .inline-title {
   margin: 0;
   padding: 0;
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1.3;
 }
 

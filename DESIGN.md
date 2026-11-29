@@ -103,8 +103,12 @@ Collapse to:
 | `doc-body` | 16 / 1.65 | prose — 450 weight |
 | `doc-h3..h1` | 1.13 / 1.3 / 1.55 em of body | headings, 650, −0.015em tracking |
 | `doc-title` | 1.85 em | the note's own title, 650, −0.02em |
+| `display` | 20 / 22 / 24 / 28 | one home each: phone page title, credit balance, sign-in headline, usage hero |
 
-Nine steps instead of fifteen. Adding a tenth requires deleting one.
+Nine chrome and document steps plus a four-step display rung, instead of seventeen sizes anywhere.
+The rung is not a free-for-all: each display size has exactly one home, so a new headline is a
+question ("which of the four goes away?"), not a new value. `tests/design-scale.test.ts` fails the
+build if a size outside this ladder appears (and if a radius, a duration or an easing does).
 
 ### Principles
 
@@ -236,3 +240,25 @@ These are the shapes a well-meaning change takes here, and why each one is wrong
    it. New tokens require a stated relationship (§2), or they are drift with a name.
 
 When the output looks generic, the doc is missing a decision — fix the doc first, then the code.
+
+---
+
+## 6b. Motion
+
+**Two durations per job, one easing for all of them:** `--motion-fast` 120ms for a state that is
+hovered or pressed, `--motion-base` 160ms for a surface that opens or changes, `--motion-slow` 220ms
+reserved for a move across the screen. The easing is `cubic-bezier(0.22, 1, 0.36, 1)` — decelerating,
+no overshoot; a UI that bounces reads as a toy next to a document.
+
+A third duration per job is how a page starts feeling like several pages. Before this rule the sheet
+held five (`120ms`, `160ms`, `180ms`, `0.12s`, `0.16s`), which is three values written five ways.
+
+**Reduced motion is a swap, not an omission.** The global `prefers-reduced-motion` rule collapses every
+transition and animation to 0.01ms, so a new animation cannot ship without a reduced-motion path: it
+is already off. What the reader still gets is the *result* of the change, just not the travel.
+
+**Layout does not move, with one exception.** Widths, heights, margins and padding are not animated —
+the frame would re-run layout every frame. The exception is the sidebar collapse: the shell's flex
+line has to give the width back, so it moves a margin (and `visibility`) rather than a transform.
+Progress bars animate `width` for the same practical reason (a bar has no transform origin that
+reads as a fill). Everything else is transform and opacity.
