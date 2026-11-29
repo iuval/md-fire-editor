@@ -163,7 +163,44 @@ looks designed — the two offset squares of the theme cards — is buried two d
 | P5 character ✓ | A16 (D4/D9) | shipped: the margin is the one gesture (version + date, mono, container-query hide); the meter stays in Settings by decision |
 | P6 motion | — (nothing here is a motion defect; A4 is a load-order defect) | reduced-motion parity for whatever P5 adds |
 | P7 human factors | A7, A14 | axe label rules 0; names in `src/i18n/en.ts` |
-| P8 perf | A4 (root cause) | CLS ≤ 0.1 on a throttled trace, 3-run median; budget test green |
+| P8 perf ✓ | A4 (root cause), A17 (as a test) | CLS 0.00 in 6 cold traces; 24-combination contrast sweep green in `tests/theme.test.ts`; budget test green |
+
+---
+
+## P8 resolution
+
+**A4 is closed, and not by a new fix.** Six cold traces of the text-note route — service worker
+unregistered, no network or CPU throttling, three runs on each side of the change — report **CLS
+0.00**, and no layout-shift entry in the series touches the ProseMirror doc. The only entry above
+zero anywhere is the tab close button appearing, **0.00003**. Open question 1 guessed the mechanism
+right (content painted, then the editor re-rendered it); P2's reserve is what removed it.
+
+**A17 is closed as a test**, which is what it asked for: `tests/theme.test.ts` resolves all 12
+presets × 2 appearances and asserts ≥7:1 body, ≥4.5:1 muted on each tinted surface, and ≥4.5:1 accent
+ink and accent-on-fill.
+
+**The one perf change that shipped** (`a54f36d`, the canvas surface out of the note chunk) was
+measured as an A/B rather than before/after across sessions — both sides built and traced three times
+under identical conditions:
+
+| | before | after |
+|---|---|---|
+| TBT | 196 ms (196, 196, 206) | **158 ms** (155, 158, 177) |
+| script eval | 759 ms (758, 759, 771) | **727 ms** (688, 727, 734) |
+| LCP | 692 ms (687, 692, 701) | 697 ms (684, 697, 712) |
+| CLS | 0.00 | 0.00 |
+
+LCP did not move, and is not claimed as a win: it is gated by the TipTap parse, which a text note
+still pays in full. The change is kept for main-thread work (INP/TBT) — the TBT ranges are disjoint,
+the LCP ranges overlap, which is exactly the difference between an effect and noise. All numbers are
+observed, unthrottled, on a local preview of the production build.
+
+**On the canvas route** the lazy chunk lands behind the existing 200px `.canvas-loading` box, which
+shares its top edge with the surface (fallback top 136.5px, surface top 136.5px, header bottom
+136.5px): growing downward shifts nothing. Sampled 75 times while the chunk was in flight over Slow
+3G, with zero shift entries from the swap.
+
+**Reverted:** nothing. **Still open by choice:** A11's spacing ladder (P4b).
 
 ## Open questions for the re-rank
 

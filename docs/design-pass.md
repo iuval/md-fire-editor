@@ -102,7 +102,7 @@ pass on a system whose palette and direction are settled.
 | **P5 Character** | `quieter` (chrome) → `bolder` (product-difference surfaces only) → `colorize` (state semantics only) | **D4** usage meter + **D9** first surprise made visible; one accent gesture per screen | Every change cites a `DESIGN.md` clause; contrast of any new pair read from Lighthouse JSON; before/after pairs archived |
 | **P6 Motion** | `animate` → `delight` | one duration/easing scale; reduced-motion parity | 100% of new transitions have a `prefers-reduced-motion` off-switch; no layout shift in a before/after trace |
 | **P7 Human factors** | `clarify` → `onboard` → `harden` | strings in `src/i18n/en.ts`, first-visit and empty-workspace flows, edge cases | A test per hardening item (long name, 251 tags, offline, sync error, RTL); i18n key coverage |
-| **P8 Perf + a11y remediation** | `optimize` → `a11y-contrast-precise` → `lighthouse-stabilize` | bundle + trace fixes; contrast fixes at exact axe values | 3-run medians, observed vs throttled stated; bundle budget test green |
+| **P8 Perf + a11y remediation ✓** | `optimize` → `a11y-contrast-precise` → `lighthouse-stabilize` | bundle + trace fixes; contrast fixes at exact axe values | Done: CLS 0.00 across 6 cold traces, 24-combination contrast sweep green. The canvas chunk split was kept for TBT (196→158 ms) after it failed to move LCP; see the A/B table in `docs/design-audit.md`. |
 | **P9 Ship** | `polish` → `verify-built-assets` → `seo-wiring-check` → `opencode-diff-scan` (pre-merge guard) | final pass + deploy evidence | Full sequential gate, `git status --short`, no commit without approval |
 
 ---
