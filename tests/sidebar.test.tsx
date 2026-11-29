@@ -230,6 +230,34 @@ describe('Etiquetas panel', () => {
   })
 })
 
+describe('the root list', () => {
+  const mixedFolders = [folder('zeta', 'Zeta')]
+  const mixedNotes = [note('alfa', 'Alfa', null), note('zulu', 'Zulu', null)]
+  const rowTitles = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLElement>('.folder-row, .file-row')].map((row) =>
+      (row.querySelector('.folder-name, .file-name')?.textContent ?? '').trim()
+    )
+
+  it('puts root notes among the root folders, sorted together', () => {
+    const el = render({ folders: mixedFolders, notes: mixedNotes, rootSort: 'name' })
+    expect(rowTitles(el)).toEqual(['Alfa', 'Zeta', 'Zulu'])
+  })
+
+  it('draws no section break for the root: the root is a folder with no row', () => {
+    const el = render({ folders: mixedFolders, notes: mixedNotes })
+    expect(el.querySelector('.sidebar-section')).toBeNull()
+  })
+
+  it('keeps folders above notes when the order is manual, since the two sequences are separate', () => {
+    const el = render({
+      folders: [folder('zeta', 'Zeta')],
+      notes: [note('alfa', 'Alfa', null)],
+      rootSort: 'manual',
+    })
+    expect(rowTitles(el)).toEqual(['Zeta', 'Alfa'])
+  })
+})
+
 describe('tree indentation', () => {
   it('spends 12px per nesting level instead of 24px', () => {
     expect(TREE_INDENT).toBe(12)

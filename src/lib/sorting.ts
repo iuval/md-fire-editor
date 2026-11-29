@@ -79,6 +79,32 @@ export function sortNotes(notes: Note[], mode: SortMode): Note[] {
   )
 }
 
+/** One row of a list that holds folders and notes together. */
+export interface TreeRow {
+  kind: 'folder' | 'note'
+  name: string
+  createdAt?: { seconds: number } | null
+  updatedAt?: { seconds: number } | null
+  order?: number
+}
+
+/**
+ * Root rows in one list: folders and notes compared by the same mode, the way a
+ * file manager lists a directory.
+ *
+ * The root is a folder whose row is never painted, so it must not split its
+ * children into two lists either. Manual order is numbered per collection —
+ * `folders` and `notes` each count from 0 — so those two sequences are not
+ * comparable: in manual mode the folders stay grouped above the notes, which is
+ * what the up/down controls already assume.
+ */
+export function sortTreeRows<T extends TreeRow>(rows: T[], mode: SortMode): T[] {
+  if (mode === 'manual') {
+    return [...rows].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'folder' ? -1 : 1))
+  }
+  return [...rows].sort((a, b) => compareByMode(a, b, mode))
+}
+
 /** Next manual position for an item appended to a sibling list. */
 export function nextOrder(siblings: Array<{ order?: number }>): number {
   if (siblings.length === 0) return 0

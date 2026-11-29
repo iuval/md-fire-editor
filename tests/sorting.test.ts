@@ -10,6 +10,7 @@ import {
   resolveSort,
   sortFolders,
   sortNotes,
+  sortTreeRows,
 } from '../src/lib/sorting'
 import type { Folder, Note } from '../src/lib/notes'
 
@@ -253,5 +254,35 @@ describe('optimistic order override', () => {
   it('keys overrides per collection and parent', () => {
     expect(orderKey('notes', null)).toBe('notes:root')
     expect(orderKey('folders', 'f1')).toBe('folders:f1')
+  })
+})
+
+describe('root rows in one list', () => {
+  const row = (kind: 'folder' | 'note', name: string, order = 0) => ({ kind, name, order })
+
+  it('mixes folders and notes when sorting by name', () => {
+    const rows = [row('folder', 'Zeta'), row('note', 'Alfa'), row('note', 'Zulu')]
+    expect(sortTreeRows(rows, 'name').map((r) => r.name)).toEqual(['Alfa', 'Zeta', 'Zulu'])
+  })
+
+  it('mixes them by date too, not by kind', () => {
+    const rows = [
+      { kind: 'folder' as const, name: 'A', createdAt: { seconds: 30 } },
+      { kind: 'note' as const, name: 'B', createdAt: { seconds: 10 } },
+    ]
+    expect(sortTreeRows(rows, 'created').map((r) => r.name)).toEqual(['B', 'A'])
+  })
+
+  it('groups folders above notes when the order is manual', () => {
+    // The two collections number their own order from 0: comparing the numbers
+    // would interleave them at random.
+    const rows = [row('note', 'Alfa'), row('folder', 'Zeta'), row('note', 'Beta', 10)]
+    expect(sortTreeRows(rows, 'manual').map((r) => r.name)).toEqual(['Zeta', 'Alfa', 'Beta'])
+  })
+
+  it('leaves the input array alone', () => {
+    const rows = [row('note', 'B'), row('folder', 'A')]
+    sortTreeRows(rows, 'name')
+    expect(rows.map((r) => r.name)).toEqual(['B', 'A'])
   })
 })

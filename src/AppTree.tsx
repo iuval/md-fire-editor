@@ -59,6 +59,7 @@ import {
 import { SortDialog } from './components/SortDialog'
 import { SortPanel } from './components/SortPanel'
 import { MAX_FOLDER_DEPTH } from './lib/folders'
+import { canDropOnFolder, type TreeDragSource } from './lib/treeDrag'
 import {
   activeNoteId,
   activeNoteIds,
@@ -124,6 +125,7 @@ import {
   migrateNoteBodies,
   isAclOwner,
   optimisticFolder,
+  moveFolder,
   moveNoteTo,
   noteCanEdit,
   renameFolder,
@@ -1247,6 +1249,49 @@ function AppTree() {
     [folders, foldersById, rootSort, t]
   )
 
+  /**
+   * A row dropped on a folder row, or on the root strip (`null`). For a note it
+   * is the same write as the Move dialog; for a folder it is how the folder is
+   * re-parented, so the cycle and depth rules are checked here too — the row
+   * refused the drag, but the tree can have changed under a long one.
+   */
+  const handleDropItem = useCallback(
+    async (source: TreeDragSource, targetFolderId: string | null) => {
+      const target = targetFolderId ? (foldersById.get(targetFolderId) ?? null) : null
+      if (targetFolderId && !target) return
+
+      if (source.kind === 'note') {
+        const note = notes.find((candidate) => candidate.id === source.id)
+        if (!note || (note.folderId ?? null) === targetFolderId) return
+        // Opening the landing folder is the point: otherwise the note vanishes
+        // into a row that looks exactly as it did before the drop.
+        if (targetFolderId) setExpanded((prev) => new Set(prev).add(targetFolderId))
+        try {
+          await moveNoteTo(note, target)
+          setTargetFolderId(targetFolderId)
+        } catch {
+          setNotice(t('notice.moveFailed'))
+        }
+        return
+      }
+
+      const folder = foldersById.get(source.id)
+      if (!folder || (folder.parentId ?? null) === targetFolderId) return
+      if (!canDropOnFolder(source, targetFolderId, folders)) {
+        setNotice(t('notice.moveInvalid', { max: MAX_FOLDER_DEPTH }))
+        return
+      }
+      if (targetFolderId) setExpanded((prev) => new Set(prev).add(targetFolderId))
+      try {
+        await moveFolder(folder.id, targetFolderId)
+        setTargetFolderId(targetFolderId)
+      } catch {
+        setNotice(t('notice.moveFailed'))
+      }
+    },
+    [folders, foldersById, notes, t]
+  )
+
   const handleRenameTag = useCallback(
     async (from: string, to: string) => {
       if (!uid) return
@@ -2172,6 +2217,7 @@ function AppTree() {
         onFolderNameCommit={commitNewFolderName}
         onFolderNameCancel={cancelNewFolderName}
         onFolderMenu={(folder, pos) => setFolderMenu({ folder, ...pos })}
+        onDropItem={(source, targetFolderId) => void handleDropItem(source, targetFolderId)}
         expanded={expanded}
         onToggleFolder={toggleFolder}
         onClose={() => setSidebarOpen(false)}

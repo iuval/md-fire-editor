@@ -5,6 +5,7 @@ import {
   Folder,
   FolderPlus,
   Frame,
+  Inbox,
   SquareDashed,
   Link2,
   MoreHorizontal,
@@ -17,7 +18,14 @@ import {
 import type { ProviderStatus } from '../lib/collab/provider'
 import type { Folder as FolderType, Note } from '../lib/notes'
 import { buildFolderTree, type FolderNode } from '../lib/folders'
-import { applyOrderOverride, orderKey, sortFolders, sortNotes, type SortMode } from '../lib/sorting'
+import {
+  applyOrderOverride,
+  orderKey,
+  sortFolders,
+  sortNotes,
+  sortTreeRows,
+  type SortMode,
+} from '../lib/sorting'
 import { syncDetail, syncText, syncTone } from '../lib/syncStatus'
 import {
   DEFAULT_SIDEBAR_WIDTH,
@@ -30,6 +38,13 @@ import {
   rowIndent,
 } from '../lib/sidebarLayout'
 import type { TagNode } from '../lib/tags'
+import {
+  beginTreeDrag,
+  canDropOnFolder,
+  currentTreeDrag,
+  endTreeDrag,
+  type TreeDragSource,
+} from '../lib/treeDrag'
 import { useT } from '../i18n/index.ts'
 
 export interface SidebarProps {
@@ -55,6 +70,9 @@ export interface SidebarProps {
   onFolderNameCommit?: (folderId: string, name: string) => void
   onFolderNameCancel?: (folderId: string) => void
   onFolderMenu: (folder: FolderType, pos: { x: number; y: number }) => void
+  /** A note or folder dropped on a folder row (or the root strip): the app
+   *  owns the write. `null` is the root list. */
+  onDropItem?: (source: TreeDragSource, targetFolderId: string | null) => void
   expanded: Set<string>
   onToggleFolder: (id: string) => void
   onClose: () => void
@@ -177,6 +195,7 @@ export function Sidebar({
   onFolderNameCommit,
   onFolderNameCancel,
   onFolderMenu,
+  onDropItem,
   expanded,
   onToggleFolder,
   onClose,
@@ -202,6 +221,10 @@ export function Sidebar({
   // Keyed by the message, so a new notice never inherits the previous one's
   // open bubble.
   const [openNotice, setOpenNotice] = useState<string | null>(null)
+  /** The folder row a dragged row is over, painted as the landing place. */
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
+  /** The root strip is the landing place instead. */
+  const [rootOver, setRootOver] = useState(false)
   const identityRef = useRef<HTMLDivElement>(null)
 
   // The status word and the notice are popovers in the footer: tap to read,
@@ -329,18 +352,125 @@ export function Sidebar({
    * The folder being named goes first among its siblings, whatever the sort:
    * it is the row the user is looking at, not one to hunt for in a long list.
    */
-  const pinFirst = (nodes: FolderNode[]): FolderNode[] => {
-    if (!editingFolderId) return nodes
-    const index = nodes.findIndex((node) => node.folder.id === editingFolderId)
-    if (index <= 0) return nodes
-    return [nodes[index], ...nodes.slice(0, index), ...nodes.slice(index + 1)]
+  function pinFirst<T>(rows: T[], idOf: (row: T) => string | null): T[] {
+    if (!editingFolderId) return rows
+    const index = rows.findIndex((row) => idOf(row) === editingFolderId)
+    if (index <= 0) return rows
+    return [rows[index], ...rows.slice(0, index), ...rows.slice(index + 1)]
   }
+
+  /**
+   * The root's children as one list: its notes sit among its folders, sorted by
+   * the same mode. The root is a folder whose row is never painted, so it must
+   * not split its children into two lists either.
+   */
+  const rootRows = pinFirst(
+    sortTreeRows(
+      [
+        ...sortTree(tree).map((node) => ({
+          kind: 'folder' as const,
+          node,
+          name: node.folder.name,
+          createdAt: node.folder.createdAt,
+          updatedAt: node.folder.updatedAt,
+          order: node.folder.order,
+        })),
+        ...rootNotes.map((note) => ({
+          kind: 'note' as const,
+          note,
+          name: note.title || t('app.untitled'),
+          createdAt: note.createdAt,
+          updatedAt: note.updatedAt,
+          order: note.order,
+        })),
+      ],
+      rootSort
+    ),
+    (row) => (row.kind === 'folder' ? row.node.folder.id : null)
+  )
 
   /** Pointer position for a row menu, anchored under the button that opened it. */
   const menuPos = (target: HTMLElement) => {
     const rect = target.getBoundingClientRect()
     return { x: rect.left - 150, y: rect.bottom + 4 }
   }
+
+  /**
+   * Shared by note and folder rows: the row carries its identity into the drag.
+   * `text/plain` is not read back — it is what Firefox needs to start a drag.
+   */
+  const dragProps = (source: TreeDragSource) => ({
+    draggable: true,
+    onDragStart: (event: React.DragEvent) => {
+      beginTreeDrag(source)
+      event.dataTransfer?.setData('text/plain', source.id)
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+    },
+    onDragEnd: () => {
+      setDropTarget(null)
+      setRootOver(false)
+      endTreeDrag()
+    },
+  })
+
+  /**
+   * The root list as a landing place: dropping here takes the row out of its
+   * folder. It refuses a note or folder that already lives at the root.
+   */
+  const rootDropProps = {
+    onDragOver: (event: React.DragEvent) => {
+      const source = currentTreeDrag()
+      if (!source || !onDropItem || !canDropOnFolder(source, null, folders)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      if (dropTarget !== null) setDropTarget(null)
+      if (!rootOver) setRootOver(true)
+    },
+    onDragLeave: (event: React.DragEvent) => {
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+      setRootOver(false)
+    },
+    onDrop: (event: React.DragEvent) => {
+      const source = currentTreeDrag()
+      if (!source || !onDropItem) return
+      event.preventDefault()
+      event.stopPropagation()
+      setRootOver(false)
+      setDropTarget(null)
+      endTreeDrag()
+      if (!canDropOnFolder(source, null, folders)) return
+      onDropItem(source, null)
+    },
+  }
+
+  /** A folder row as a landing place. Only the folder itself takes the drop. */
+  const dropProps = (folderId: string) => ({
+    onDragOver: (event: React.DragEvent) => {
+      const source = currentTreeDrag()
+      if (!source || !onDropItem || !canDropOnFolder(source, folderId, folders)) return
+      // Without preventDefault the browser refuses the drop outright.
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      if (rootOver) setRootOver(false)
+      if (dropTarget !== folderId) setDropTarget(folderId)
+    },
+    onDragLeave: (event: React.DragEvent) => {
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+      setDropTarget((current) => (current === folderId ? null : current))
+    },
+    onDrop: (event: React.DragEvent) => {
+      const source = currentTreeDrag()
+      if (!source || !onDropItem) return
+      event.preventDefault()
+      event.stopPropagation()
+      setDropTarget(null)
+      endTreeDrag()
+      if (!canDropOnFolder(source, folderId, folders)) return
+      onDropItem(source, folderId)
+    },
+  })
 
   const noteButton = (note: Note, padLeft: number) => {
     const shared = note.memberIds.length > 1 || note.access !== 'restricted'
@@ -349,6 +479,8 @@ export function Sidebar({
       <div
         key={note.id}
         className="file-row"
+        data-note-id={note.id}
+        {...dragProps({ kind: 'note', id: note.id, folderId: note.folderId ?? null })}
         // Same menu as the ⋯: right-clicking the row is the shortcut.
         onContextMenu={(event) => {
           event.preventDefault()
@@ -510,7 +642,10 @@ export function Sidebar({
               return (
                 <div key={folder.id}>
                   <div
-                    className={`folder-row${isTarget ? ' folder-row--target' : ''}`}
+                    className={`folder-row${isTarget ? ' folder-row--target' : ''}${dropTarget === folder.id ? ' folder-row--drop' : ''}`}
+                    data-folder-id={folder.id}
+                    {...dragProps({ kind: 'folder', id: folder.id })}
+                    {...dropProps(folder.id)}
                     onContextMenu={(event) => {
                       event.preventDefault()
                       onFolderMenu(folder, { x: event.clientX, y: event.clientY })
@@ -566,7 +701,9 @@ export function Sidebar({
                       {node.children.length === 0 && children.length === 0 && (
                         <p className="tree-empty">{t('sidebar.empty')}</p>
                       )}
-                      {pinFirst(sortTree(node.children)).map((child) => renderNode(child))}
+                      {pinFirst(sortTree(node.children), (child) => child.folder.id).map((child) =>
+                        renderNode(child)
+                      )}
                       {children.map((note) => noteButton(note, rowIndent(node.depth + 1)))}
                     </div>
                   )}
@@ -574,18 +711,22 @@ export function Sidebar({
               )
             }
 
-            return pinFirst(sortTree(tree)).map((node) => renderNode(node))
+            return rootRows.map((row) =>
+              row.kind === 'folder' ? renderNode(row.node) : noteButton(row.note, rowIndent(0))
+            )
           })()}
-
-          {rootNotes.length > 0 && folders.length > 0 && (
-            <div className="sidebar-section">
-              <span className="sidebar-section-label">{t('sidebar.noFolder')}</span>
-            </div>
-          )}
-
-          {rootNotes.map((note) => noteButton(note, rowIndent(0)))}
         </div>
       </div>
+
+      {/* Root as a landing place. It lives outside the scroller so a long tree
+          cannot hide it, and CSS paints it only while a row is in flight
+          (`body.tree-dragging`), so the panel gains no chrome at rest. */}
+      {folders.length > 0 && (
+        <div className={`root-drop${rootOver ? ' root-drop--over' : ''}`} {...rootDropProps}>
+          <Inbox size={13} aria-hidden="true" />
+          <span>{t('sidebar.dropRoot')}</span>
+        </div>
+      )}
 
       {/* Identity only: the name lives in the menu button's label, not as a
           second line competing with the tree. */}
