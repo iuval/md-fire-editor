@@ -104,63 +104,54 @@ describe('theme dialog', () => {
     }
   })
 
-  it('builds a combination from the squares of two different cards', () => {
+  it('picks a whole design with one button per card, and still mixes two designs', () => {
     mount(<ThemePanel />)
-    const obsidian = presetState('obsidiana')
-    const honeyCanvas = '#f2e7c9' // Honey's background
-    const tobaccoAccent = '#dcbb8c' // Tobacco's accent
 
-    // Baseline: the whole Obsidian design.
-    act(() => cards()[0].querySelector<HTMLButtonElement>('.theme-card-select')!.click())
+    // One target per card: the squares are the design's picture, not controls.
+    for (const card of cards()) {
+      expect(card.tagName).toBe('BUTTON')
+      expect(card.querySelectorAll('button')).toHaveLength(0)
+      expect(card.querySelector('.theme-card-colors')?.getAttribute('aria-hidden')).toBe('true')
+    }
 
-    // A background on its own: the surface moves, and the ink is solved against
-    // it, but it is still Obsidian's ink.
-    act(() => cards()[5].querySelector<HTMLButtonElement>('.theme-card-square--canvas')!.click())
-    const withHoney = resolvePalette(
-      { ...obsidian, seeds: { ...obsidian.seeds, canvas: honeyCanvas } },
-      'light',
-    )
-    expect(cssVar('--color-bg')).toBe(withHoney.bg)
-    expect(cssVar('--color-accent')).toBe(withHoney.accent)
-    expect(cards()[5].querySelector('.theme-card-square--canvas')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    )
-    expect(cards()[0].querySelector('.theme-card-square--canvas')?.getAttribute('aria-pressed')).toBe(
-      'false',
-    )
+    // The card takes the whole design in one click.
+    const honey = presetState(PRESETS[5].id)
+    act(() => cards()[5].click())
+    const whole = resolvePalette(honey, 'light')
+    expect(cssVar('--color-bg')).toBe(whole.bg)
+    expect(cssVar('--color-accent')).toBe(whole.accent)
+    expect(cards()[5].getAttribute('aria-pressed')).toBe('true')
+    expect(cards()[0].getAttribute('aria-pressed')).toBe('false')
 
-    // An accent from a different card: now the two halves come from two designs.
-    act(() => cards()[11].querySelector<HTMLButtonElement>('.theme-card-square--accent')!.click())
-    const mixed = resolvePalette(
-      { ...obsidian, seeds: { canvas: honeyCanvas, accent: tobaccoAccent } },
-      'light',
-    )
+    // Mixing two designs survives, in Advanced: Honey's surface, Tobacco's ink.
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    const type = (label: string, value: string) => {
+      const field = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+      expect(field, label).not.toBeNull()
+      act(() => {
+        setter?.call(field, value)
+        field!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    type(t('themeDialog.background'), '#f2e7c9')
+    type(t('themeDialog.accent'), '#dcbb8c')
+
+    const mixed = resolvePalette({ ...honey, seeds: { canvas: '#f2e7c9', accent: '#dcbb8c' } }, 'light')
     expect(cssVar('--color-bg')).toBe(mixed.bg)
     expect(cssVar('--color-accent')).toBe(mixed.accent)
-    expect(cards()[11].querySelector('.theme-card-square--accent')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    )
-
-    // The name still takes a whole design in one click.
-    act(() => cards()[1].querySelector<HTMLButtonElement>('.theme-card-select')!.click())
-    const nordic = resolvePalette(presetState(PRESETS[1].id), 'light')
-    expect(cssVar('--color-bg')).toBe(nordic.bg)
-    expect(cssVar('--color-accent')).toBe(nordic.accent)
   })
 
   it('paints a theme the moment its card is chosen', () => {
     mount(<ThemePanel />)
     const target = PRESETS[5]
     const before = cssVar('--color-bg')
-    act(() => cards()[5].querySelector<HTMLButtonElement>('.theme-card-select')!.click())
+    act(() => cards()[5].click())
 
     const expected = resolvePalette(presetState(target.id), 'light')
     expect(cssVar('--color-bg')).toBe(expected.bg)
     expect(cssVar('--color-bg')).not.toBe(before)
     expect(cssVar('--color-accent')).toBe(expected.accent)
-    expect(cards()[5].querySelector('.theme-card-select')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    )
+    expect(cards()[5].getAttribute('aria-pressed')).toBe('true')
   })
 
   it('shows every color at once, with no appearance switch to babysit', () => {

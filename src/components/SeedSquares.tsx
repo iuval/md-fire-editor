@@ -1,54 +1,25 @@
 /**
- * The two colours of a design, as two squares you pick separately.
+ * The two colours of a design, drawn as one object.
  *
- * They overlap on purpose — one design, seen as a surface and an ink — but each
- * square is its own control: the one behind sets the background, the one in
- * front sets the accent. That is how a combination nobody shipped gets built:
- * the surface from one card, the ink from another.
+ * They overlap on purpose — one design, seen as a surface and an ink — and a
+ * ring in the dialog's own colour separates them where they do.
+ *
+ * This is a picture, not a pair of controls. It used to be two buttons (pick
+ * this canvas, pick this accent), which cost three tab stops per design and put
+ * the real target in the smallest part of the card. The card around it is now
+ * the button; mixing one design's surface with another's ink is still possible
+ * in Advanced, where the background and accent fields do exactly that.
  */
 interface SeedSquaresProps {
   canvas: string
   accent: string
-  /** True when this square's colour is the one currently in use. */
-  canvasActive: boolean
-  accentActive: boolean
-  /** Accessible names, already carrying the preset they come from. */
-  canvasLabel: string
-  accentLabel: string
-  onPickCanvas: () => void
-  onPickAccent: () => void
 }
 
-export function SeedSquares({
-  canvas,
-  accent,
-  canvasActive,
-  accentActive,
-  canvasLabel,
-  accentLabel,
-  onPickCanvas,
-  onPickAccent,
-}: SeedSquaresProps) {
+export function SeedSquares({ canvas, accent }: SeedSquaresProps) {
   return (
-    <span className="theme-card-colors">
-      <button
-        type="button"
-        className="theme-card-square theme-card-square--canvas"
-        style={{ background: canvas }}
-        aria-pressed={canvasActive}
-        aria-label={canvasLabel}
-        title={canvasLabel}
-        onClick={onPickCanvas}
-      />
-      <button
-        type="button"
-        className="theme-card-square theme-card-square--accent"
-        style={{ background: accent }}
-        aria-pressed={accentActive}
-        aria-label={accentLabel}
-        title={accentLabel}
-        onClick={onPickAccent}
-      />
+    <span className="theme-card-colors" aria-hidden="true">
+      <span className="theme-card-square theme-card-square--canvas" style={{ background: canvas }} />
+      <span className="theme-card-square theme-card-square--accent" style={{ background: accent }} />
     </span>
   )
 }

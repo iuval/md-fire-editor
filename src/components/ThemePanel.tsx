@@ -17,7 +17,6 @@ import {
   designAppearance,
   updateSeed,
   useTheme,
-  type Seeds,
   type ThemeToken,
   type TypefaceId,
   type TypefaceRole,
@@ -108,13 +107,6 @@ export function ThemePanel() {
 
   const choose = (presetId: string) => setThemeState(selectPreset(state, presetId))
 
-  // One square, one seed: the background from this card, the ink from that one.
-  // The appearance follows the resulting seeds, because a near-black background
-  // is a dark design wherever the ink came from.
-  const pickSeed = (patch: Partial<Seeds>) => {
-    const next = updateSeed(state, { ...state.seeds, ...patch })
-    setThemeState({ ...next, appearance: designAppearance(next.seeds) })
-  }
   const [tab, setTab] = useState<TabId>('colors')
 
   // Arrow keys move between tabs, the way a tablist is expected to behave.
@@ -178,32 +170,22 @@ export function ThemePanel() {
                 <div key={column} className="theme-column">
                   {PRESETS.filter((preset) => designAppearance(preset.seeds) === column).map(
                     (preset) => (
-                      <div key={preset.id} className="theme-card">
+                      /* One card, one button: the whole cell picks the design, and
+                         the two squares are its picture. See SeedSquares for why
+                         the per-colour controls moved into Advanced. */
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="theme-card"
+                        aria-pressed={preset.id === state.presetId}
+                        onClick={() => choose(preset.id)}
+                      >
                         <SeedSquares
                           canvas={preset.seeds.canvas}
                           accent={preset.seeds.accent}
-                          canvasActive={preset.seeds.canvas === state.seeds.canvas}
-                          accentActive={preset.seeds.accent === state.seeds.accent}
-                          canvasLabel={t('themeDialog.presetBackground', {
-                            name: t(preset.nameKey),
-                          })}
-                          accentLabel={t('themeDialog.presetAccent', {
-                            name: t(preset.nameKey),
-                          })}
-                          onPickCanvas={() => pickSeed({ canvas: preset.seeds.canvas })}
-                          onPickAccent={() => pickSeed({ accent: preset.seeds.accent })}
                         />
-                        {/* The name is what picks the design; the squares above
-                            are colour controls, not part of the button. */}
-                        <button
-                          type="button"
-                          className="theme-card-select"
-                          aria-pressed={preset.id === state.presetId}
-                          onClick={() => choose(preset.id)}
-                        >
-                          <span className="theme-card-name">{t(preset.nameKey)}</span>
-                        </button>
-                      </div>
+                        <span className="theme-card-name">{t(preset.nameKey)}</span>
+                      </button>
                     ),
                   )}
                 </div>

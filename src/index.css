@@ -3950,33 +3950,49 @@ body.tab-dragging .pane-drop {
   min-width: 0;
 }
 
+/* One card, one button: the whole 299×118 cell picks the design.
+
+   It used to be three controls (a 48px canvas square, a 48px accent square and a
+   28px name), which made the Appearance tab 36 tab stops for 12 designs and put
+   the clickable area in the smallest part of the card. The two squares are now
+   a picture of the design — the same two colours, still offset, still ringed
+   where they overlap — and seeding one colour *without* adopting the whole
+   design lives in Advanced, where the background and accent fields already do
+   exactly that. 12 tab stops, one target each, no capability lost. */
 .theme-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
+  width: 100%;
   padding: 8px 6px;
-  border-radius: 9px;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-
-/* Only the name is the button; the squares above it are colour controls. */
-.theme-card-select {
-  max-width: 100%;
-  padding: 2px 6px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-panel);
   background: none;
   color: inherit;
+  text-align: center;
   cursor: pointer;
 }
 
-.theme-card-select:focus-visible {
+.theme-card:hover {
+  background: light-dark(var(--color-bg-3), var(--color-bg-3-dark));
+}
+
+.theme-card:focus-visible {
   outline: 2px solid light-dark(var(--color-accent), var(--color-accent-dark));
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+
+.theme-card[aria-pressed='true'] {
+  background: light-dark(
+    color-mix(in oklab, var(--color-accent) 10%, transparent),
+    color-mix(in oklab, var(--color-accent-dark) 14%, transparent)
+  );
+  /* The ring carries the selection. The name used to turn accent-ink on the
+     tint, which measured 3.84:1 at 12.5px — under the 4.5 the audit requires
+     and under the 7 this design keeps for body text. */
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 55%, transparent);
 }
 
 /* The two colours of a design, stacked: the canvas underneath, the accent on
@@ -3995,12 +4011,10 @@ body.tab-dragging .pane-drop {
   position: absolute;
   width: 48px;
   height: 48px;
-  border-radius: 11px;
+  border-radius: var(--radius-panel);
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
 }
 
-/* Pulled further apart than they used to be, so each square has an area of its
-   own to be clicked on. */
 .theme-card-square--canvas {
   top: 0;
   left: 0;
@@ -4011,42 +4025,6 @@ body.tab-dragging .pane-drop {
   left: 20px;
   z-index: 1;
   box-shadow: 0 0 0 3px light-dark(var(--color-bg), var(--color-bg-2-dark));
-}
-
-/* Each square is a button, so it needs the reset a button always needs. */
-.theme-card-square {
-  padding: 0;
-  cursor: pointer;
-}
-
-.theme-card-square:hover {
-  border-color: light-dark(var(--color-muted), var(--color-muted-dark));
-}
-
-/* Which half of the combination this square is currently supplying. */
-.theme-card-square[aria-pressed='true'] {
-  outline: 2px solid light-dark(var(--color-accent), var(--color-accent-dark));
-  outline-offset: 2px;
-}
-
-.theme-card-square:focus-visible {
-  outline: 2px solid light-dark(var(--color-accent), var(--color-accent-dark));
-  outline-offset: 3px;
-}
-
-
-
-.theme-card-select[aria-pressed='true'] .theme-card-name {
-  color: light-dark(var(--color-accent-ink), var(--color-accent-ink-dark));
-}
-
-.theme-card-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  width: 100%;
-  min-width: 0;
 }
 
 .theme-card-name {
