@@ -245,7 +245,10 @@ These are the shapes a well-meaning change takes here, and why each one is wrong
 5. **"Add a display face for the editor"** → breaks offline (one 48 kB face, latin subset), and the
    character has to come from measure and rhythm (§3).
 6. **"Put the usage meter in a footer bar"** → a global status bar contradicts §7's "state next to
-   the thing it describes". The meter belongs to the note's margin, near the cost it accrues.
+   the thing it describes". The meter lives in **Settings ▸ Usage**, never on the page (D4, decided).
+   Not for lack of room — the margin has it — but because usage is accounted **per account**, and a
+   number beside a note reads as a property of the note. Until write operations are aggregated per
+   document, the honest place for the number is the panel that names its scope.
 7. **"Tokenise it as we go"** → adding a token per exception grows the system without constraining
    it. New tokens require a stated relationship (§2), or they are drift with a name.
 

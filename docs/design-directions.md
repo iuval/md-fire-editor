@@ -187,7 +187,7 @@ cremas `papel`/`lino`/`miel` también).
 | D2 | Público y estrategia: migrantes de Obsidian, esqueleto familiar + capa de sorpresas | **fijada** |
 | D2b | Alcance: solo theme (tokens y presentación), sin cambios estructurales | **fijada** |
 | D3 | Cómo se representa la presencia multi-usuario (margen / session log / autor por línea) | fuera de alcance (requiere estructura) |
-| D4 | Dónde vive el medidor de uso prepago | pendiente |
+| D4 | El medidor de uso prepago vive en **Settings ▸ Usage**; el margen de la nota queda como registro del documento (versión + fecha). No hay número por nota porque el uso se cuenta por cuenta, y un número junto a una nota se lee como propiedad de esa nota | **fijada** |
 | D5 | Tipografía: **sans (Inter) en el documento, mono en todos los metadatos** (Signal V3) | **fijada** |
 | D6 | Acento: relleno tenue al 14% en links y badges, más color de etiqueta de sección | **fijada** |
 | D7 | Apariencia: sigue al sistema (Nordic en ambos lados); el usuario decide, no se fuerza ninguna | **fijada** |
@@ -197,4 +197,4 @@ cremas `papel`/`lino`/`miel` también).
 | D13 | Catálogo final: **6 + 6**, dos columnas (izquierda diseños escritos en claro, derecha escritos en oscuro), sin tabs ni rótulos. Se recortan los presets redundantes | **fijada e implementada** |
 | D14 | **Sin selector de apariencia.** La apariencia sale de las dos columnas: elegir un diseño lo pinta en la claridad en que fue escrito (columna izquierda → claro, derecha → oscuro). `ThemeState.appearance` sigue existiendo y se persiste, pero lo fija la elección del diseño | **fijada e implementada** |
 | D8 | Qué se reescribe del CSS actual (`src/index.css`, 4.012 líneas) y qué se tira | pendiente |
-| D9 | Primera sorpresa que se implementa | pendiente |
+| D9 | Primera sorpresa: **el margen de la nota** imprime `v{n}` + fecha en mono, con regla de 22px, y desaparece cuando el panel es más angosto que medida + margen. Descartado el estado de guardado en ese slot: el marco ya lo dice | **fijada e implementada** |

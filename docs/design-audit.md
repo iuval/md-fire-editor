@@ -110,9 +110,11 @@ user. **Fix in P7 (`clarify`).**
 pair becomes two competing bands. *Evidence:* `titleInput.value == h1.textContent`.
 **Fix in P2/P3.**
 
-**A16 · The product's difference is two clicks deep.** The prepaid meter lives in Settings ▸ Usage
-(`AppTree.tsx:1977`); presence exists only as live carets. D4/D9 remain open — by design in this pass,
-but the direction doc now says where the meter belongs (the note's margin). **Fix in P5.**
+**A16 · The product's difference is two clicks deep — decided, not fixed.** The prepaid meter stays in
+Settings ▸ Usage; D4 was closed by choosing the panel over the page (usage is accounted per account,
+so a number beside a note reads as a property of the note). What shipped instead is D9: the note's
+margin now prints `v{n}` and the last edit date. The two clicks are the accepted price of never lying
+about scope.
 
 **A17 · Contrast is verified for one design only.** Score 1.0 for `nordico` in dark. Twelve designs ×
 two appearances = **24 combinations**, each derived independently — no sweep exists. The invariant
@@ -158,7 +160,7 @@ looks designed — the two offset squares of the theme cards — is buried two d
 | P2 structure | A1, A2, A3, A4 (mitigation), A5, A6, A15 | `p` measure 60–75ch at 1440/1280/1024 **with the viewport asserted**; `file-list.scrollWidth ≤ clientWidth`; no heading band; axe: 0 violations |
 | P3 subtraction | A8, A13 | fewer focusables in the Appearance panel; Account tab without dead height |
 | P4 consistency | A9, A10, A11, A12, A17 (as a test) | ≤9 type steps, 3 radii, one spacing ladder; `--font-mono` on counts/dates/breadcrumb; 24-combination contrast test green |
-| P5 character | A16 (D4/D9) | meter and presence visible on the note surface, one gesture per screen |
+| P5 character ✓ | A16 (D4/D9) | shipped: the margin is the one gesture (version + date, mono, container-query hide); the meter stays in Settings by decision |
 | P6 motion | — (nothing here is a motion defect; A4 is a load-order defect) | reduced-motion parity for whatever P5 adds |
 | P7 human factors | A7, A14 | axe label rules 0; names in `src/i18n/en.ts` |
 | P8 perf | A4 (root cause) | CLS ≤ 0.1 on a throttled trace, 3-run median; budget test green |
@@ -198,7 +200,7 @@ Applied in one pass; every item below is backed by a re-measurement, not by the 
 | A13 | **re-scoped** | the 660px height is deliberate (`index.css` comment); added a facts row instead | Account tab shows notes · folders · plan in mono |
 | A14 | **fixed** | `theme.obsidiana` name “Obsidian” → **“Violet”** | card label reads Violet |
 | A15 | **not a defect** | the repeating `h1` is inside the markdown body | — |
-| A16 | **half done** | D9 shipped: the note margin prints `v{n}` + the last edit date in mono (role=note; container-query hide below measure+margin). D4 stays open: a per-note cost cannot be shown honestly because usage is accounted per account, not per note | margin measured at x=888, 96px wide, mono 10.5px; gone at 390 and in split panes |
+| A16 | **closed** | D9 shipped: the note margin prints `v{n}` + the last edit date in mono (role=note; container-query hide below measure+margin). D4 stays open: a per-note cost cannot be shown honestly because usage is accounted per account, not per note | margin measured at x=888, 96px wide, mono 10.5px; gone at 390 and in split panes |
 | A17 | **already covered** | `tests/theme.test.ts:130+` sweeps 12 presets × 2 appearances for text/muted/accent/semantic contrast | 24 combinations asserted in CI |
 
 ### Two things the audit got wrong, and why it matters
