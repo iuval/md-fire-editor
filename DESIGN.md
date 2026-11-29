@@ -1,0 +1,238 @@
+# DESIGN.md — FireMD
+
+This file is an argument, not a token dump. It exists so that the thousandth decision made in this
+codebase matches the first. `docs/design-directions.md` records *what was chosen* (D1–D14, in
+Spanish, with its evidence). This file records *why it has to be that way*, and what breaks when it
+is not.
+
+Provenance is marked: **[OBSERVED]** measured from the running app or read from the sheet;
+**[INFERRED]** a stance derived from those facts; **[SUBSTITUTED]** a value filling a gap.
+
+---
+
+## 1. Visual theme and atmosphere
+
+The app is **a document with an instrument frame around it**. Not a workspace that happens to hold
+text: a page, and the machinery that keeps it honest — who else is on it, what it costs, whether it
+saved — kept in a thin band at the edges, in a face that is visibly not the reader's face. The page is
+quiet, generous and slightly wide-set; the frame is tight, small-typed and factual. Nothing in the
+frame is decorative, and nothing in the page is instrumented.
+
+That tension is the whole design: **compressed chrome, expansive page**. Everything that looks
+composed here follows from refusing to blur the two — the editor never grows a toolbar-shaped
+paragraph, and the sidebar never grows a serif headline.
+
+The atmosphere is closer to a lab notebook than to a note-taking product. It is not cold: the page
+takes the user's chosen design (twelve of them, light and dark authored separately), and the warmth
+lives there, in the paper, not in the frame.
+
+What a stranger should be able to say after ten seconds: *"The writing area is calm and wide; the
+edges are a small, precise instrument panel."* If they instead say *"it's Obsidian with a different
+accent"*, the frame has failed to separate itself.
+
+---
+
+## 2. Colour and its roles
+
+Colour is **not owned by this document**. `src/lib/theme.ts` derives thirteen tokens from two seeds
+(canvas + accent) chosen by the user; there are 12 designs, six authored on a light canvas and six
+authored dark [OBSERVED]. Therefore no rule here may be written as a hex value: a rule stated in hex
+is already wrong in the other eleven designs and in the other appearance.
+
+Rules are relationships:
+
+| Role | Token | Relationship that must hold | Never |
+|------|-------|-----------------------------|-------|
+| Page (the document sheet) | `--color-page` | one step *away* from the chrome bg — darker in dark designs, whiter in light ones | equal to `--color-bg` (see §6) |
+| Chrome surface | `--color-bg` | the default surface: sidebar, bars, menus, dialogs | painted behind body content |
+| Recessed chrome | `--color-bg-2` | one luminance step from `--color-bg`, used for rows, wells, code | a second accent |
+| Raised chrome | `--color-bg-3` | hover and pressed states | anything at rest |
+| Hairline | `--color-border` | separators and frames; 1px, `inset` where it must not add height | a shadow stand-in on light designs |
+| Body text | `--color-text` | ≥ 7:1 on `--color-page` | muted for prose |
+| Metadata | `--color-muted` | machine facts only: counts, dates, states, hints | navigation labels or prose |
+| Accent | `--color-accent` | **people and focus**, nothing else by default | primary buttons, headings, decoration |
+| Link ink | `--color-accent-ink` | text-safe accent, tenue fill at ~14 % when a link needs a surface | full-saturation fills |
+| State | `danger` / `success` / `warning` | only for the state named; always paired with text, never colour alone | success as "saved" decoration |
+
+**The accent budget is the restraint ledger's first line.** The accent belongs to presence: carets,
+collaborator chips, the "who is here" signal. A screen with one user should read almost monochrome.
+Buttons are ink and borders, not accent fills [INFERRED from D6 + D7].
+
+---
+
+## 3. Typography
+
+### The signature
+
+**The document is set in one variable face at 450/650, and every machine fact is set in mono.**
+
+Two consequences, and they are non-negotiable:
+
+- **Body weight 450, not 400.** Inter's variable axis carries a real 450 instance; at 16px on
+  non-retina screens the 400 stem reads thin and the 500 ceiling makes prose look bold. 450 is the
+  width at which the page reads as printed rather than typeset by default. Without the variable face
+  this weight would be a synthetic smear — it exists *because* the face is variable [OBSERVED].
+- **Mono is a semantic, not a style.** Counts, dates, versions, costs, shortcuts, collaborator
+  handles, cursor labels. If a string is a fact *about* the document rather than *part of* it, it is
+  mono. Using mono for a navigation label, a button, or a sentence destroys the distinction the whole
+  design rests on.
+
+### Why Inter, and what that costs
+
+Inter is self-hosted (one 48 kB latin variable woff2, asserted by `tests/fonts.test.ts`), because the
+app is an offline PWA and may not call out to a font CDN [OBSERVED]. The constraint is not a
+typeface preference; it removes the typeface as a source of character.
+
+Therefore **character must come from measure, rhythm and metadata discipline** — not from a display
+face. This is the single most important sentence in this file: a request to "make it more distinctive"
+that starts with "choose a nicer font" is answering the wrong question. Distinctiveness here is 70
+characters, generous leading, mono facts, one accent gesture.
+
+### The ladder
+
+The chrome has drifted to **fifteen** distinct px sizes, of which four (10.5, 11.5, 12, 12.5) account
+for 72 declarations [OBSERVED]. That is not a hierarchy; it is a continuum of optical corrections.
+Collapse to:
+
+| Step | Size | Role |
+|------|------|------|
+| `micro` | 10.5 | uppercase section labels, badges, kbd |
+| `meta` | 11.5 | mono facts, timestamps, counts |
+| `ui` | 12.5 | tab labels, menu items, buttons — the frame's default |
+| `title` | 15 | dialog and panel titles |
+| `doc-body` | 16 / 1.65 | prose — 450 weight |
+| `doc-h3..h1` | 1.13 / 1.3 / 1.55 em of body | headings, 650, −0.015em tracking |
+| `doc-title` | 1.85 em | the note's own title, 650, −0.02em |
+
+Nine steps instead of fifteen. Adding a tenth requires deleting one.
+
+### Principles
+
+- **Negative tracking only above 20px.** Below that it is a bug, not a style.
+- **Weight ceiling 650** for headings, 600 for chrome, 700 only for `<strong>` and tiny badges.
+- **No tabular figures setting** — mono already provides the alignment where it matters.
+- **Line length is a rule, not a preference:** 60–75 characters in the page body at every width
+  [INFERRED — see M1]. Today the body runs ~142 characters at 1440px, which is a defect, not a look.
+
+---
+
+## 4. Components
+
+**Frame rows** are 32px tall (28px icon buttons inside, 44px on touch), because the frame is scanned
+vertically in bulk and density *is* its affordance. **The page has no rows at all** — it has
+paragraphs separated by 0.55em, headings separated by 1.4em [OBSERVED].
+
+**A row shows three things at most:** identity, one fact, one action revealed on hover/focus. The
+count is a fact → mono, muted, right-aligned. Today the count column can be pushed off-canvas by a
+long name (see §5) — that is the row failing at its only job.
+
+**Menus and dialogs** are chrome surfaces (`--color-bg`), separated by hairlines and one luminance
+step, never by shadow alone (§6). They own focus: a 2px accent ring, offset 1px, no glow.
+
+**Buttons** are ink and hairline. One primary action per dialog, rendered as text-weight and a
+hairline, not as an accent fill. Ghost buttons for everything secondary. A row of equally weighted
+buttons is a bug.
+
+**Empty states teach the surface**: what it is for and the first action, in the `ui` step. "Loading…"
+is a state, never an empty state.
+
+---
+
+## 5. Layout
+
+**Measure first.** The page column is capped so body text stays 60–75 characters at 1440, 1280 and
+1024. The cap is `--measure: 36rem` on the text column — **not** `ch` (a `ch` is the width of `0`, ~9.6px
+in Inter, which overshoots by a fifth), and **not** `em` (an `em` measure resolves against the element's
+own font size, so the 29.6px note title gets a 1065px cap while the 16px body gets 576px). Gutters
+(40px [OBSERVED]) stay, because they belong to the sheet, not to the text.
+
+**Density has two zones and they never mix:** frame rows 32px, page paragraphs at 1.65 line-height.
+
+**Radius**: three values — `4` controls, `7` panels/cards/menus, `999` pills. The sheet currently
+uses ten distinct radii (2,3,4,5,6,7,8,9,10,999) including two declared tokens that lose to ad-hoc
+values [OBSERVED]; every one of those is an unratified decision. `--radius-panel` becomes 7.
+
+**Spacing**: the sheet has no scale — paddings and gaps accumulate at 1,2,3,4,5,6,7,8,9,10,12,14,16,24
+[OBSERVED]. Ratify a 2px-grid ladder (2,4,8,12,16,24) and treat anything else as a bug. Optical
+one-offs may exist, but they must be commented, because an uncommented `padding: 9px` is
+indistinguishable from drift.
+
+**Whitespace philosophy.** The page earns generosity; the frame earns density. Extra space in the
+frame is a failure (it means a row is pretending to be a section); extra space on the page is the
+point.
+
+**The tension, stated:** *dense frame, generous page, and the boundary between them is a hairline, not
+a gradient.*
+
+---
+
+## 6. Depth and elevation
+
+**Depth is luminance, not shadow.** On dark canvases shadows are invisible — the sheet has 15
+`box-shadow` declarations and only a handful do structural work [OBSERVED]. The mechanism that
+actually reads is: (1) one luminance step between surfaces, (2) a 1px hairline, `inset` where the
+line must not add a pixel of height (the pane head uses exactly this, so a selected tab can paint
+over the line and flow into the page) [OBSERVED].
+
+Mandatory corollary: **every surface that paints text must paint its own background from the same
+step as its container.** The current sheet violates this — `h1…h6` are painted with `--color-bg`
+while the page paints `--color-page`, so every heading renders as a full-width band one step lighter
+than the paper [OBSERVED, see M2]. That is the exact class of failure this section exists to prevent.
+
+Elevation levels: page → chrome (`bg`) → recessed (`bg-2`) → raised (`bg-3`, interaction only).
+Never four at once; a menu over a dialog over a row is already the ceiling.
+
+---
+
+## 7. Do / Don't
+
+| Do | Don't (the failure mode of the Do) |
+|----|------------------------------------|
+| Set machine facts in mono | Set a navigation label in mono to look technical |
+| Cap the page at 60–75 characters | Let the text column grow with the window |
+| Paint headings as text | Give a heading a full-bleed background band |
+| Spend the accent on presence | Spend it on primary buttons, or on two things per screen |
+| Separate surfaces with one luminance step + hairline | Reach for a shadow that is invisible in dark designs |
+| Keep frame rows at 32px | Give the frame breathing room it hasn't earned |
+| Use one primary action per dialog | Render three equal buttons and call it a choice |
+| Put state next to the thing it describes | Put a global status bar at the bottom of the screen |
+| Write empty states that teach | Ship "Loading…" as a destination |
+| Let a long name truncate with a tooltip | Let it push the count column off-canvas |
+| Add a size by deleting a size | Add a 10th radius because this one control "needs" 9px |
+
+---
+
+## 8. Responsive behaviour
+
+The breakpoints change **what the surface is**, not how wide it is:
+
+- **≥ 1024**: sidebar inline (resizable, 200–320), split panes, page measure capped.
+- **768–1023**: sidebar inline but narrower, single pane, page measure capped at the low end.
+- **< 768**: the sidebar becomes a drawer (hidden from the tab order, not merely off-canvas); the
+  pane head carries an "Open notes" control; every target ≥ 44px; the page keeps its measure by
+  dropping the 40px gutter to 16px rather than by running to the edge.
+
+Touch is a different input, not a smaller window: hover-revealed row actions must have a visible
+equivalent, and nothing may depend on a 6px resize strip.
+
+---
+
+## 9. Anti-patterns specific to this system
+
+These are the shapes a well-meaning change takes here, and why each one is wrong:
+
+1. **"Let's give the headings some presence"** → a tint band. The page is already the presence.
+2. **"The frame feels small"** → raising chrome type to 14px. The frame is *supposed* to be small;
+   the page is supposed to be big. Fix the ratio by fixing the page.
+3. **"Make it feel more premium"** → shadow, blur, or gradient on the chrome. Depth here is
+   luminance (§6); a shadow is invisible in six of twelve designs.
+4. **"Brand the primary button with the accent"** → the accent is the collaborator colour. Two
+   meanings on one channel means neither reads.
+5. **"Add a display face for the editor"** → breaks offline (one 48 kB face, latin subset), and the
+   character has to come from measure and rhythm (§3).
+6. **"Put the usage meter in a footer bar"** → a global status bar contradicts §7's "state next to
+   the thing it describes". The meter belongs to the note's margin, near the cost it accrues.
+7. **"Tokenise it as we go"** → adding a token per exception grows the system without constraining
+   it. New tokens require a stated relationship (§2), or they are drift with a name.
+
+When the output looks generic, the doc is missing a decision — fix the doc first, then the code.
