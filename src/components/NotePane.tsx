@@ -8,6 +8,7 @@ import type { DropZone, TabDragSource } from '../lib/tabDrag'
 import {
   mergeDeferred,
   noteCanEdit,
+  noteStamp,
   saveNoteContent,
   MAX_MARKDOWN_BYTES,
   type DeferredWrite,
@@ -291,23 +292,53 @@ function NoteDocument({
   }
 
   return (
-    <div className="doc">
-      {header}
-      <CollaborativeEditor
-        key={note.id}
-        note={note}
-        body={body}
-        uid={uid}
-        userName={userName}
-        editable={editable}
-        onMarkdownChange={handleMarkdownChange}
-        onPresence={onPresence}
-        onStatus={onStatus}
-        onStats={onStats}
-        isMobile={isMobile}
-        local={isLocalMode()}
-        focusSignal={bodyFocus}
-      />
+    <div className="doc doc--text">
+      <div className="doc-body">
+        {header}
+        <CollaborativeEditor
+          key={note.id}
+          note={note}
+          body={body}
+          uid={uid}
+          userName={userName}
+          editable={editable}
+          onMarkdownChange={handleMarkdownChange}
+          onPresence={onPresence}
+          onStatus={onStatus}
+          onStats={onStats}
+          isMobile={isMobile}
+          local={isLocalMode()}
+          focusSignal={bodyFocus}
+        />
+      </div>
+      <NoteMargin note={note} />
+    </div>
+  )
+}
+
+/**
+ * The document's own record, in the margin the measure left empty.
+ *
+ * This is the design's one gesture: the page is generous, the edge is typed.
+ * Two facts, mono, muted, no labels — `v12` reads as a version everywhere, and
+ * the date is shaped like one. It disappears below a pane width where the text
+ * column would rather have the room; the facts are still in Settings.
+ */
+function NoteMargin({ note }: { note: Note }) {
+  const t = useT()
+  const stamp = noteStamp(note)
+  return (
+    <div
+      className="doc-margin"
+      // `role="note"`, not `<aside>`: complementary content has to sit outside the
+      // page's main landmark, and this sits inside the note pane (axe:
+      // landmark-complementary-is-top-level). A note is ancillary, not a landmark.
+      role="note"
+      aria-label={t('note.marginLabel', { version: stamp.version, date: stamp.date ?? '' })}
+    >
+      <span className="doc-margin-fact">{`v${stamp.version}`}</span>
+      {stamp.date && <span className="doc-margin-fact">{stamp.date}</span>}
+      <span className="doc-margin-rule" aria-hidden="true" />
     </div>
   )
 }

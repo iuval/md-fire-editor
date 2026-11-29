@@ -168,6 +168,14 @@ point.
 **The tension, stated:** *dense frame, generous page, and the boundary between them is a hairline, not
 a gradient.*
 
+**The margin is where the document speaks about itself.** The text column is capped at the measure,
+which leaves a band to its right on any wide pane. That band is not empty space: it carries the note's
+own record — `v12`, the last edit date — set in mono at the `micro` step, aligned to the title, with a
+22px hairline under it. It is the one place the face reserved for facts touches the page, so it stays a
+record: no buttons, no badges, no colour, nothing that wants to be clicked. When the pane is narrower
+than measure + margin, the margin goes and the text keeps the room — a container query, not a viewport
+one, because a split pane has to lose it the way a phone does.
+
 ---
 
 ## 6. Depth and elevation
@@ -201,6 +209,8 @@ Never four at once; a menu over a dialog over a row is already the ceiling.
 | Use one primary action per dialog | Render three equal buttons and call it a choice |
 | Put state next to the thing it describes | Put a global status bar at the bottom of the screen |
 | Write empty states that teach | Ship "Loading…" as a destination |
+| Let a row's actions appear on hover, and stay when the row holds focus | Paint one ⋯ per row, always, so the panel reads as a field of buttons |
+| Put the version and the date in the note's margin | Put a sync or usage badge on the page |
 | Let a long name truncate with a tooltip | Let it push the count column off-canvas |
 | Add a size by deleting a size | Add a 10th radius because this one control "needs" 9px |
 

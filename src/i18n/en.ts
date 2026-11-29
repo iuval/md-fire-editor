@@ -35,6 +35,7 @@ export const en = {
     titlePlaceholder: 'Untitled',
     titleLabel: 'Note title',
     bodyLabel: 'Note body',
+    marginLabel: 'Document record: version {version}, updated {date}',
   },
   pane: {
     label: 'Note pane',

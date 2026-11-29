@@ -101,6 +101,28 @@ interface Timestampish {
   seconds: number
 }
 
+/**
+ * The note's own record, as the margin prints it.
+ *
+ * Two facts, both already on the note: how many times it has been written
+ * (`version` bumps on every save) and when it last was. The date is local and
+ * ISO-shaped on purpose — a machine fact should look like one, and a relative
+ * "3m ago" needs a clock that ticks and a locale that does not always agree.
+ */
+export function noteStamp(note: Pick<Note, 'version' | 'updatedAt'>): {
+  version: number
+  date: string | null
+} {
+  const seconds = note.updatedAt?.seconds
+  if (!seconds) return { version: note.version, date: null }
+  const at = new Date(seconds * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return {
+    version: note.version,
+    date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+  }
+}
+
 export const MAX_MARKDOWN_BYTES = 250_000
 export const MAX_TITLE_LENGTH = 300
 export const MAX_FOLDER_NAME = 120

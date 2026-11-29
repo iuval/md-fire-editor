@@ -536,6 +536,25 @@ button {
   );
 }
 
+/* The row actions are the row's fact, not a control that competes with its name.
+   On a pointer device they appear when the row is hovered or holds focus, which
+   takes a column of always-painted buttons off the panel; on touch they stay,
+   because there is no hover to reveal them. */
+@media (hover: hover) {
+  .file-row > .icon-btn--sm,
+  .folder-row > .icon-btn--sm {
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+
+  .file-row:hover > .icon-btn--sm,
+  .file-row:focus-within > .icon-btn--sm,
+  .folder-row:hover > .icon-btn--sm,
+  .folder-row:focus-within > .icon-btn--sm {
+    opacity: 1;
+  }
+}
+
 .file-item {
   display: block;
   flex: 1;
@@ -908,6 +927,9 @@ button {
   /* The tab drag's drop surface is positioned against the pane, and the strip's
      height is shared with it (see `.pane-drop--below-tabs`). */
   --tabbar-height: 30px;
+  /* The note's margin is sized by the pane, not the window: a split pane has
+     to lose it the way a phone does (see `.doc-margin`). */
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1180,6 +1202,58 @@ body.tab-dragging .pane-drop {
   max-width: 704px;
   margin: 0 auto;
   padding: 36px 40px 45vh;
+}
+
+/* A text note is a page and its margin.
+
+   The measure (576px) left a void on the right of a wide pane. The margin gives
+   that void a job: the document's own record, in the face reserved for facts.
+   32px of gap keeps the two columns from reading as one table. */
+.doc--text {
+  display: grid;
+  grid-template-columns: minmax(0, var(--measure)) minmax(0, 96px);
+  column-gap: 32px;
+  align-content: start;
+}
+
+.doc-body {
+  min-width: 0;
+}
+
+.doc-margin {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 22px;
+  align-self: start;
+  position: sticky;
+  top: 24px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
+
+/* A hairline under the facts: the margin is a record, not a badge. */
+.doc-margin-rule {
+  width: 22px;
+  height: 1px;
+  margin-top: 3px;
+  background: light-dark(var(--color-border), var(--color-border-dark));
+}
+
+/* A pane narrower than the measure plus the margin does not have a margin:
+   the text column would rather have the room. Container query, so a split pane
+   behaves like a phone without asking how wide the window is. */
+@container (max-width: 760px) {
+  .doc--text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc-margin {
+    display: none;
+  }
 }
 
 /* A pane can be a third of the window wide: the reading column has to breathe
