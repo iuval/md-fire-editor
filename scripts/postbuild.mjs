@@ -9,7 +9,15 @@
 // empty shell as "behind a login". The app now carries the explanation in a
 // `<noscript>` block, so `/` can be the editor itself and the readable page can
 // live at `/info/`.
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,6 +35,37 @@ if (!existsSync(landing)) {
   console.error('postbuild: landing/index.html is missing')
   process.exit(1)
 }
+// The note chunk is the one the first note needs and the last one the browser
+// discovers. It is a dynamic import *inside* AppTree, so its request only starts
+// once AppTree has executed — a second serialised round trip on a cold visit.
+// Vite emits its own preload for AppTree (a dynamic import from the entry chunk,
+// which its plugin can see) but not for a chunk one level deeper. The hash only
+// exists after the build, which is why this lives here and not in index.html.
+const noteChunk = readdirSync(join(dist, 'assets')).find(
+  (name) => name.startsWith('NotePane-') && name.endsWith('.js')
+)
+if (!noteChunk) {
+  console.error('postbuild: no NotePane chunk in dist/assets')
+  process.exit(1)
+}
+const noteHref = `/assets/${noteChunk}`
+const shell = readFileSync(appIndex, 'utf8')
+if (!shell.includes(noteHref)) {
+  const link = `<link rel="modulepreload" crossorigin href="${noteHref}">`
+  // Anchored on the last preload Vite emitted, not on the stylesheet: AppTree is
+  // what paints the shell, so the note chunk must not be fetched ahead of it.
+  const preloads = [...shell.matchAll(/<link rel="modulepreload"[^>]*>/g)]
+  const anchor = preloads.length
+    ? preloads[preloads.length - 1][0]
+    : (shell.match(/<link rel="stylesheet"[^>]*>/) ?? [])[0]
+  if (!anchor) {
+    console.error('postbuild: no link to anchor the NotePane preload')
+    process.exit(1)
+  }
+  writeFileSync(appIndex, shell.replace(anchor, `${anchor}${link}`))
+  console.log(`postbuild: preloaded ${noteChunk}`)
+}
+
 if (!existsSync(infoDir)) mkdirSync(infoDir, { recursive: true })
 copyFileSync(landing, join(infoDir, 'index.html'))
 
