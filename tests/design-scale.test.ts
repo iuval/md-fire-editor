@@ -106,3 +106,46 @@ describe('the sheet keeps its scale', () => {
     }
   })
 })
+
+/**
+ * The spacing ladder.
+ *
+ * `normalize` (P4b) snapped the sheet's spacing to a ladder: 3, 5, 7, 9, 11, 13,
+ * 14, 18, 20, 22, 28, 36 and 39 were every one of them within 2px of a step, so
+ * they were drift rather than decisions. Two steps survive that the plan's
+ * original 2/4/8/12/16/24 did not name, and deliberately:
+ *
+ *   6px  - 96 declarations, the half-step of the 11.5-12.5px type sizes. Forcing
+ *          it to 4 or 8 moves the entire dense UI (menus, tree rows, tables) by
+ *          2px for no visual gain.
+ *   10px - 36 declarations, the standard row and button padding. Same argument.
+ *
+ * 1px is a hairline nudge, not a step. 32 and 40 are page gutters. Everything in
+ * `clamp()`/`calc()` is fluid by intent and is not a ladder value.
+ */
+const SPACING_LADDER = [0, 1, 2, 4, 6, 8, 10, 12, 16, 24, 32, 40]
+
+describe('the spacing ladder', () => {
+  it('uses no padding, gap or margin outside the ladder', () => {
+    const declaration =
+      /^\s*(?:padding|padding-top|padding-right|padding-bottom|padding-left|gap|row-gap|column-gap|margin|margin-top|margin-right|margin-bottom|margin-left):\s*([^;]+);/
+    const off: string[] = []
+    for (const line of css.split('\n')) {
+      const match = line.match(declaration)
+      if (!match) continue
+      // Fluid spacing is a responsive decision, not a one-off value.
+      if (/clamp\(|calc\(/.test(match[1])) continue
+      for (const found of match[1].matchAll(/(\d+)px/g)) {
+        if (!SPACING_LADDER.includes(Number(found[1]))) off.push(line.trim())
+      }
+    }
+    expect(off).toEqual([])
+  })
+
+  it('derives the sidebar offsets from its width instead of a number', () => {
+    // The collapse moves the sidebar by exactly its own width. A literal 240 here
+    // would survive a change to `--sidebar-w` and leave the pane misaligned.
+    expect(css).toMatch(/margin-left: calc\(-1 \* var\(--rail-w, 44px\)\);/)
+    expect(css).toMatch(/margin-left: calc\(-1 \* var\(--sidebar-w, 240px\)\);/)
+  })
+})
