@@ -26,6 +26,23 @@ const MCP_TOOLS = [...mcp.matchAll(/^ {4}name: '([a-z_]+)'/gm)].map((match) => m
 /** Every `case '<command>'` in the CLI, top level and nested under `vault`. */
 const CLI_COMMANDS = [...cli.matchAll(/^\s+case '([a-z]+)':/gm)].map((match) => match[1])
 
+interface ArdEntry {
+  identifier: string
+  displayName: string
+  type: string
+  url: string
+  capabilities: string[]
+  description: string
+  representativeQueries: string[]
+}
+
+const ard = JSON.parse(
+  readFileSync(resolve(ROOT, 'public/.well-known/ard.json'), 'utf8')
+) as { entries: ArdEntry[] }
+const hosting = JSON.parse(readFileSync(resolve(ROOT, 'firebase.json'), 'utf8')) as {
+  hosting: { ignore: string[] }
+}
+
 /** Words that only show up if a Spanish sentence came back. */
 const SPANISH = [
   'Para agentes',
@@ -265,6 +282,56 @@ describe('terms of service and refund policy', () => {
   it('no page invents a mailbox the domain cannot receive', () => {
     for (const body of [terms, refund]) {
       expect(body).not.toContain('@firemd.app')
+    }
+  })
+})
+
+/**
+ * The manifest Lighthouse fetches at `/.well-known/ard.json` to score agentic
+ * browsing.
+ *
+ * It is easy to lose silently, which is why it is tested here rather than trusted:
+ * the hosting config carried a catch-all dotfile glob, so the whole `.well-known/`
+ * directory was dropped from the upload. Nothing failed. The path simply fell through to the
+ * SPA shell, and the audit read `<!doctype` where JSON belonged, scoring the
+ * manifest invalid while the file sat in the repository looking correct.
+ */
+describe('the ARD manifest agents discover us through', () => {
+  it('keeps the hosting config from dropping it again', () => {
+    // `**/.*` matches `.well-known/ard.json` and silently excludes it.
+    expect(hosting.hosting.ignore).not.toContain('**/.*')
+    for (const glob of hosting.hosting.ignore) {
+      expect(glob, 'ignore patterns match dotfiles').not.toMatch(/^\*\*\/\.\*$/)
+    }
+  })
+
+  it('has entries the spec will accept', () => {
+    expect(ard.entries.length).toBeGreaterThan(0)
+    for (const entry of ard.entries) {
+      // urn:air:<domain>:<namespace>:<agent-name>
+      expect(entry.identifier, 'identifier').toMatch(
+        /^urn:air:[a-z0-9.-]+:[a-z0-9-]+:[a-z0-9-]+$/
+      )
+      expect(entry.displayName.length, 'displayName').toBeGreaterThan(0)
+      expect(entry.type.length, 'type').toBeGreaterThan(0)
+      expect(entry.description.length, 'description').toBeGreaterThan(0)
+      // The spec asks for 2-5 queries, phrased in the searcher's own words.
+      expect(entry.representativeQueries.length).toBeGreaterThanOrEqual(2)
+      expect(entry.representativeQueries.length).toBeLessThanOrEqual(5)
+    }
+  })
+
+  it('claims exactly the tools the MCP server advertises', () => {
+    // Drift guard: adding a tool to the server must update the manifest, or the
+    // manifest is advertising a capability set that no longer exists.
+    expect(ard.entries[0].capabilities).toEqual(MCP_TOOLS)
+  })
+
+  it('points only at files this repository actually publishes', () => {
+    for (const entry of ard.entries) {
+      expect(entry.url, 'url is on our own domain').toMatch(/^https:\/\/firemd\.app\//)
+      const path = entry.url.replace('https://firemd.app/', '')
+      expect(() => readFileSync(resolve(ROOT, 'public', path)), entry.url).not.toThrow()
     }
   })
 })
