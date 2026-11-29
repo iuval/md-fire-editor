@@ -3621,34 +3621,13 @@ body.tree-dragging .root-drop {
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
 }
 
-.settings-identity {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px 8px 12px;
-}
-
-.settings-identity-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-identity-sub {
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: light-dark(var(--color-muted), var(--color-muted-dark));
-}
-
-/* The build stamp. Mono and a step quieter than the email above it: it is a
-   fact to read off, not a line of the account. */
+/* The build stamp, at the foot of the nav: `margin-top: auto` is what keeps it
+   there when the section list is shorter than the panel. Mono, and a step
+   quieter than everything above it — a fact to read off, not a line of the
+   panel. */
 .settings-version {
-  margin-top: 6px;
+  margin-top: auto;
+  padding: 12px 8px 2px;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
@@ -3778,6 +3757,41 @@ body.tree-dragging .root-drop {
   color: light-dark(var(--color-muted), var(--color-muted-dark));
 }
 
+/* The name and the email arrive veiled: the panel is open while screens are
+   shared, and the account is the one section that names a person. The button
+   carries no box of its own — the click target is the line itself. */
+.private-text {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.private-text:focus-visible {
+  outline: 2px solid light-dark(var(--color-accent), var(--color-accent-dark));
+  outline-offset: 2px;
+}
+
+.private-text[aria-pressed='false'] > span {
+  filter: blur(5px);
+  user-select: none;
+  /* The veil must not clip the ascenders of the line it hides. */
+  will-change: filter;
+}
+
+/* Reduced motion is handled sheet-wide (the `*` rule near the palette): the
+   veil simply snaps. */
+.private-text > span {
+  display: block;
+  transition: filter var(--motion-fast) var(--ease-out);
+}
+
 /* Phone: the panel is the page. Same sections, no floating card and no
    scrim-sized padding — the list leads, the section follows. */
 .settings.is-mobile {
@@ -3819,8 +3833,9 @@ body.tree-dragging .root-drop {
   padding: 0 0 env(safe-area-inset-bottom);
 }
 
-.settings.is-mobile .settings-identity {
-  padding: 10px 16px 16px;
+/* Same stamp, at the foot of the list page. */
+.settings.is-mobile .settings-version {
+  padding: 16px;
 }
 
 .settings-back {

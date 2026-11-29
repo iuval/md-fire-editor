@@ -28,6 +28,7 @@ import { AgentsPanel } from './components/AgentsPanel'
 import { UsagePanel } from './components/UsagePanel'
 import { ThemePanel } from './components/ThemePanel'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
+import { PrivateText } from './components/PrivateText'
 import { useAgents, useAuth, useIsAdmin, useWorkspace } from './hooks/useFirebase'
 import type { AwarenessUser } from './lib/collab/awareness'
 import { download, noteToMarkdown, safeFileName } from './lib/export'
@@ -1959,12 +1960,28 @@ function AppTree() {
               </span>
             )}
             <span className="settings-account-text">
-              <span className="settings-account-name">
-                {guest ? t('account.guest') : userName || t('account.label')}
-              </span>
-              <span className="settings-account-sub">
-                {guest ? t('account.guestSubtitle') : viewer.email ?? ''}
-              </span>
+              {guest ? (
+                // Nobody to veil: a visitor is not a person this panel names.
+                <>
+                  <span className="settings-account-name">{t('account.guest')}</span>
+                  <span className="settings-account-sub">{t('account.guestSubtitle')}</span>
+                </>
+              ) : (
+                // The panel is open while screens get shared, so the two lines
+                // that name a person arrive blurred and are read on a click.
+                <>
+                  <PrivateText
+                    className="settings-account-name"
+                    field="name"
+                    value={userName || t('account.label')}
+                  />
+                  <PrivateText
+                    className="settings-account-sub"
+                    field="email"
+                    value={viewer.email ?? ''}
+                  />
+                </>
+              )}
             </span>
           </div>
           <p className="hint">
@@ -2368,8 +2385,6 @@ function AppTree() {
       {dialog.kind === 'settings' && (
         <SettingsDialog
           tabs={settingsTabs}
-          title={guest ? t('account.guest') : userName || t('account.label')}
-          subtitle={guest ? t('account.guestSubtitle') : viewer.email ?? undefined}
           initialTab={dialog.tab}
           mobile={isMobile}
           onClose={() => setDialog({ kind: 'none' })}

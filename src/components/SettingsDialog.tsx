@@ -16,10 +16,6 @@ export interface SettingsTab {
 
 interface SettingsDialogProps {
   tabs: SettingsTab[]
-  /** The account the panel belongs to: a name, or "Guest". */
-  title: string
-  /** Second line under the name (email, or the local-store note). */
-  subtitle?: string
   /** Desktop opens here; a phone always starts at the list. */
   initialTab?: string
   /** Below 768px the panel is a full page with push navigation instead. */
@@ -39,14 +35,7 @@ interface SettingsDialogProps {
  * way a system settings app does, and picking one pushes a page whose header
  * carries the way back.
  */
-export function SettingsDialog({
-  tabs,
-  title,
-  subtitle,
-  initialTab,
-  mobile,
-  onClose,
-}: SettingsDialogProps) {
+export function SettingsDialog({ tabs, initialTab, mobile, onClose }: SettingsDialogProps) {
   const t = useT()
   const headingId = 'settings-heading'
   // A phone starts at the list: `page === null` is that list.
@@ -120,11 +109,6 @@ export function SettingsDialog({
           </div>
         ) : (
           <div className="settings-content settings-content--list">
-            <div className="settings-identity">
-              <span className="settings-identity-name">{title}</span>
-              {subtitle && <span className="settings-identity-sub">{subtitle}</span>}
-              <VersionLine />
-            </div>
             <div className="settings-list">
               {tabs.map((tab) => (
                 <button key={tab.id} className="settings-row" onClick={() => setPage(tab.id)}>
@@ -139,6 +123,7 @@ export function SettingsDialog({
                 </button>
               ))}
             </div>
+            <VersionLine />
           </div>
         )}
       </Modal>
@@ -156,11 +141,6 @@ export function SettingsDialog({
 
       <div className="settings-body">
         <div className="settings-nav">
-          <div className="settings-identity">
-            <span className="settings-identity-name">{title}</span>
-            {subtitle && <span className="settings-identity-sub">{subtitle}</span>}
-            <VersionLine />
-          </div>
           <div
             className="settings-tabs"
             role="tablist"
@@ -189,6 +169,7 @@ export function SettingsDialog({
               </button>
             ))}
           </div>
+          <VersionLine />
         </div>
 
         {active && (
@@ -207,9 +188,10 @@ export function SettingsDialog({
 }
 
 /**
- * Which build this is. It lives under the account on both layouts and is not a
- * section of its own: nobody opens settings to read a number, but it is what
- * someone is asked for when a report sounds like "it works on my machine".
+ * Which build this is. It sits at the foot of the nav (and of the phone's list)
+ * and is not a section of its own: nobody opens settings to read a number, but
+ * it is what someone is asked for when a report sounds like "it works on my
+ * machine".
  */
 function VersionLine() {
   const t = useT()

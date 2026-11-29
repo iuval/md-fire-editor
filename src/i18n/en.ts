@@ -316,6 +316,13 @@ export const en = {
     },
     account: {
       signedIn: 'Your notes sync to this account on every device you sign in to.',
+      // The name and the email arrive blurred; the label says what the click
+      // does, because the value it hides is exactly what must not be read out.
+      reveal: 'Click to reveal {field}',
+      fields: {
+        name: 'the name',
+        email: 'the email address',
+      },
       facts: {
         notes: 'Notes',
         folders: 'Folders',
