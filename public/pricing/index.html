@@ -42,6 +42,7 @@
         --muted: #5c5c66;
         --border: #e3e3e6;
         --accent: #6f5ce0;
+        --accent-solid: #6f5ce0;
         --accent-ink: #5646c4;
         --tint: #f4f2ff;
         --radius: 10px;
@@ -55,6 +56,7 @@
           --muted: #a8a8a8;
           --border: #3a3a3a;
           --accent: #8b7cf8;
+          --accent-solid: #7566d9;
           --accent-ink: #c3b9ff;
           --tint: #262232;
         }
@@ -99,13 +101,13 @@
         min-height: 38px;
         padding: 8px 16px;
         border-radius: var(--radius);
-        background: var(--accent);
+        background: var(--accent-solid);
         color: #fff;
         font-weight: 550;
         text-decoration: none;
         border: 1px solid transparent;
       }
-      .button:hover { filter: brightness(1.06); }
+      .button:hover { filter: brightness(0.94); }
       .button.secondary {
         background: transparent;
         color: var(--text);
