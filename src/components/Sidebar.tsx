@@ -472,6 +472,16 @@ export function Sidebar({
               const shared = folder.memberIds.length > 1 || folder.access !== 'restricted'
               const name = nameOverrides?.[folder.id] ?? folder.name
               const isTarget = folder.id === targetFolderId
+              // The visible text of the row, spelled out for its accessible name:
+              // the name is already part of `node.path`; the tag chip and the
+              // count are not, and a name that omits visible text reads as a
+              // different row to a screen reader.
+              const tagChip =
+                folder.tags[0] === undefined
+                  ? ''
+                  : `#${folder.tags[0]}${folder.tags.length > 1 ? `+${folder.tags.length - 1}` : ''}`
+              const visibleFacts = `${tagChip ? ` ${tagChip}` : ''}${isOpenFolder ? '' : ` ${children.length}`}`
+              const folderAction = isOpenFolder ? t('sidebar.collapseFolder') : t('sidebar.expandFolder')
 
               // The folder that was just created: no name yet, so the row is an
               // input. No chevron target and no ⋯ until it has one.
@@ -507,9 +517,11 @@ export function Sidebar({
                       className="folder-toggle"
                       onClick={() => onToggleFolder(folder.id)}
                       aria-expanded={isOpenFolder}
-                      aria-label={`${node.path}: ${
-                        isOpenFolder ? t('sidebar.collapseFolder') : t('sidebar.expandFolder')
-                      }${isTarget ? `. ${t('sidebar.dropTarget')}` : ''}`}
+                      /* The count is visible text, so it has to be in the name
+                         too: a screen reader that hears "Project 1" while the
+                         row shows "Project 1  9" is hearing a different row
+                         (label-content-name-mismatch). Same for the tag chip. */
+                      aria-label={`${node.path}${visibleFacts}: ${folderAction}${isTarget ? `. ${t('sidebar.dropTarget')}` : ''}`}
                       style={{ paddingLeft: rowIndent(node.depth) }}
                     >
                       <ChevronRight size={12} className={`chev${isOpenFolder ? ' open' : ''}`} />

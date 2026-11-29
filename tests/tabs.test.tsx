@@ -67,6 +67,24 @@ describe('tab strip', () => {
     expect(closed).toEqual(['t1'])
   })
 
+  it('keeps the × out of the tab order and closes with Delete instead', () => {
+    const closed: string[] = []
+    const el = strip({ onClose: (id) => closed.push(id) })
+    // A picture, not a control: role="tablist" owns tabs only, so the × cannot
+    // be a focusable button inside one (aria-required-children).
+    const cross = el.querySelectorAll('.tab-close')[0] as HTMLElement
+    expect(cross.tagName).toBe('SPAN')
+    expect(cross.getAttribute('aria-hidden')).toBe('true')
+    const tab = el.querySelectorAll('[role="tab"]')[1] as HTMLElement
+    expect(tab.getAttribute('aria-keyshortcuts')).toBe('Delete')
+    tab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+    // Middle click is the pointer equivalent.
+    ;(el.querySelectorAll('.tab-close')[2] as HTMLElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    )
+    expect(closed).toEqual(['t2', 't3'])
+  })
+
   it('has no ⋯ menu on the pane: no popup, no context menu', () => {
     const el = strip({ onSplitRight: () => {}, onSplitDown: () => {}, onClosePane: () => {} })
     expect(el.querySelector('[aria-label="Opciones del panel"]')).toBeNull()
@@ -116,13 +134,17 @@ describe('tab strip', () => {
     expect(activated).toEqual(['t1', 't3'])
   })
 
-  it('puts the + right after the last tab, inside the tab list', () => {
+  it('keeps the + out of the tablist but right after it', () => {
     const el = strip()
-    const children = Array.from(el.querySelector('.tabbar-tabs')!.children) as HTMLElement[]
-    expect(children).toHaveLength(tabs.length + 1)
-    expect(children.at(-2)!.className).toContain('tab')
-    expect(children.at(-1)!.className).toContain('tab-new')
-    expect(children.at(-1)!.getAttribute('aria-label')).toBe('New note')
+    const list = el.querySelector('.tabbar-tabs')!
+    // A tablist owns tabs. The + used to be a direct child, which no screen
+    // reader can reconcile with role="tablist" (aria-required-children: the only
+    // interactive child that is not a tab).
+    const buttons = [...list.children].filter((child) => child.tagName === 'BUTTON')
+    expect(buttons).toHaveLength(0)
+    const plus = list.nextElementSibling as HTMLElement
+    expect(plus.className).toContain('tab-new')
+    expect(plus.getAttribute('aria-label')).toBe('New note')
   })
 
   it('adds a note from the + next to the tabs', () => {
@@ -230,9 +252,10 @@ describe('dragging a tab', () => {
       drag(list, 'dragover', 900)
       const lines = el.querySelectorAll('.tab-drop-line')
       expect(lines).toHaveLength(1)
-      // Past the last tab there is no tab to paint the line in: it sits between
-      // them and the +, which rides along after them.
-      expect((lines[0].nextElementSibling as HTMLElement).className).toContain('tab-new')
+      // Past the last tab there is no tab to paint the line in, so the line is
+      // the last child of the list and the + follows the list itself.
+      expect(lines[0].nextElementSibling).toBeNull()
+      expect((list.nextElementSibling as HTMLElement).className).toContain('tab-new')
     } finally {
       restore()
     }

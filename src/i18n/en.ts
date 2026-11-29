@@ -34,6 +34,7 @@ export const en = {
     canvas: 'Canvas',
     titlePlaceholder: 'Untitled',
     titleLabel: 'Note title',
+    bodyLabel: 'Note body',
   },
   pane: {
     label: 'Note pane',
@@ -126,7 +127,6 @@ export const en = {
   },
   tabs: {
     listLabel: 'Open files',
-    close: 'Close {title}',
     closeShort: 'Close',
     newNote: 'New note',
     splitRight: 'Split right',
@@ -187,7 +187,7 @@ export const en = {
     unsentOther: '{count} changes not sent yet',
   },
   theme: {
-    obsidiana: { name: 'Obsidian' },
+    obsidiana: { name: 'Violet' },
     nordico: { name: 'Nordic' },
     niebla: { name: 'Mist' },
     lino: { name: 'Linen' },
@@ -312,6 +312,13 @@ export const en = {
     },
     account: {
       signedIn: 'Your notes sync to this account on every device you sign in to.',
+      facts: {
+        notes: 'Notes',
+        folders: 'Folders',
+        free: 'Free plan',
+        admin: 'Admin',
+        guest: 'This browser',
+      },
       guest: 'Not signed in. Your notes live in this browser; sign in to keep them in your account.',
       signIn: 'Sign in',
       signOut: 'Sign out',
@@ -600,8 +607,6 @@ export const en = {
     presetsGroup: 'Themes',
     tabColors: 'Colors',
     tabTypeface: 'Typeface',
-    presetBackground: 'Use the background from {name}',
-    presetAccent: 'Use the accent from {name}',
     typefaceNote: 'Note text',
     typefaceUi: 'App UI',
     typefaceSans: 'Sans',

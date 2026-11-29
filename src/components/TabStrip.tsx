@@ -175,6 +175,13 @@ export function TabStrip({
   }, [activeTabId, tabs.length])
 
   const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    // Delete closes the focused tab: the only keyboard path to the ×, which is
+    // no longer a focusable control (see the markup below).
+    if (event.key === 'Delete') {
+      event.preventDefault()
+      onClose(tabs[index].id)
+      return
+    }
     const last = tabs.length - 1
     let next: number
     switch (event.key) {
@@ -273,32 +280,45 @@ export function TabStrip({
                   onClick={() => onActivate(tab.id)}
                   onDoubleClick={onRename ? () => setRenaming({ id: tab.id, title }) : undefined}
                   onKeyDown={(event) => onKeyDown(event, index)}
+                  onAuxClick={(event) => {
+                    // Middle click closes a tab, the way a browser does.
+                    if (event.button === 1) onClose(tab.id)
+                  }}
+                  aria-keyshortcuts="Delete"
                 >
                   <span className="tab-text">{title}</span>
                 </button>
               )}
-              <button
+              {/* A picture of a button, not a button: `role="tablist"` owns tabs
+                  and nothing else, and a focusable × inside a tab is what axe
+                  reports as an unallowed child. The control stays on the tab
+                  itself — Delete closes the focused tab, middle click closes the
+                  one under the pointer — so the pointer affordance costs no
+                  keyboard capability. */}
+              <span
                 className="tab-close"
-                aria-label={t('tabs.close', { title })}
+                aria-hidden="true"
                 title={t('tabs.closeShort')}
                 onClick={() => onClose(tab.id)}
               >
                 <X size={12} />
-              </button>
+              </span>
             </div>
           )
         })}
         {gap === tabs.length && <span className="tab-drop-line" aria-hidden="true" />}
-        {/* Next to the last tab, where the eye already is when reading them. */}
-        <button
-          className="icon-btn icon-btn--sm tab-new"
-          onClick={onNewNote}
-          aria-label={t('tabs.newNote')}
-          title={t('tabs.newNote')}
-        >
-          <Plus size={14} />
-        </button>
       </div>
+
+      {/* Outside the tablist: a tablist owns tabs, and the + is not one. It still
+          sits where the eye is when reading the last tab. */}
+      <button
+        className="icon-btn icon-btn--sm tab-new"
+        onClick={onNewNote}
+        aria-label={t('tabs.newNote')}
+        title={t('tabs.newNote')}
+      >
+        <Plus size={14} />
+      </button>
 
       <div className="tabbar-actions">
         {onSplitRight && (

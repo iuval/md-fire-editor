@@ -1925,6 +1925,24 @@ function AppTree() {
           <p className="hint">
             {guest ? t('settings.account.guest') : t('settings.account.signedIn')}
           </p>
+          {/* The section used to be three lines of text inside a 603px panel.
+              The height is fixed on purpose (tabs must not resize the dialog),
+              so the first screen earns it: the facts a person opens this tab
+              to check. Values only; the panel that explains them is Usage. */}
+          <dl className="settings-facts">
+            <div>
+              <dt>{t('settings.account.facts.notes')}</dt>
+              <dd>{notes.length}</dd>
+            </div>
+            <div>
+              <dt>{t('settings.account.facts.folders')}</dt>
+              <dd>{folders.length}</dd>
+            </div>
+            <div>
+              <dt>{t('settings.tabs.usage')}</dt>
+              <dd>{guest ? t('settings.account.facts.guest') : isAdmin ? t('settings.account.facts.admin') : t('settings.account.facts.free')}</dd>
+            </div>
+          </dl>
           {guest ? (
             <button
               className="btn"

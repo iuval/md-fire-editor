@@ -140,7 +140,13 @@ export function CollaborativeEditor({
     {
       extensions,
       editorProps: {
-        attributes: { class: 'md-editor-content', spellcheck: 'true' },
+        // The body is a textbox to a screen reader: without a name it is
+        // announced as "textbox" and nothing else.
+        attributes: {
+          class: 'md-editor-content',
+          spellcheck: 'true',
+          'aria-label': t('note.bodyLabel'),
+        },
       },
       onCreate: ({ editor: instance }) => {
         emitter.configure({
@@ -205,10 +211,11 @@ export function CollaborativeEditor({
           class: 'md-editor-content',
           spellcheck: 'true',
           'aria-readonly': editable ? 'false' : 'true',
+          'aria-label': t('note.bodyLabel'),
         },
       },
     })
-  }, [editor, editable])
+  }, [editor, editable, t])
 
   return (
     // React's onFocus/onBlur are focusin/focusout, so they still fire when
