@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CollaborativeEditor } from './CollaborativeEditor'
-import { CanvasEditor } from './CanvasEditor'
 import { NotePanels, type PropertyChange } from './NotePanels'
 import { TabStrip } from './TabStrip'
 import { PaneDropTarget } from './PaneDropTarget'
@@ -26,6 +25,19 @@ import { parseProperties, setProperty } from '../lib/properties'
 import type { AwarenessUser } from '../lib/collab/awareness'
 import type { ProviderStatus, SyncStats } from '../lib/collab/provider'
 import type { PaneLeaf } from '../lib/panes'
+
+/**
+ * The canvas surface, out of the boot path.
+ *
+ * `CanvasEditor` drags in the whole canvas model and its interaction layer — a
+ * text note, which is what the first paint almost always is, needs none of it.
+ * The `lazy()` boundary keeps that code in its own chunk so opening a note does
+ * not pay for a surface it will not show. The fallback reserves the surface's
+ * box so nothing moves when the chunk lands.
+ */
+const CanvasEditor = lazy(() =>
+  import('./CanvasEditor').then((module) => ({ default: module.CanvasEditor }))
+)
 
 interface NoteDocumentProps {
   note: Note
@@ -272,21 +284,23 @@ function NoteDocument({
     return (
       <div className="doc doc--canvas">
         {header}
-        <CanvasEditor
-          key={note.id}
-          note={note}
-          body={body}
-          uid={uid}
-          userName={userName}
-          editable={editable}
-          isMobile={isMobile}
-          files={canvasFiles}
-          onOpenNote={onOpenNote}
-          onJsonChange={handleCanvasChange}
-          onPresence={onPresence}
-          onStatus={onStatus}
-          onStats={onStats}
-        />
+        <Suspense fallback={<div className="canvas-loading" aria-hidden="true" />}>
+          <CanvasEditor
+            key={note.id}
+            note={note}
+            body={body}
+            uid={uid}
+            userName={userName}
+            editable={editable}
+            isMobile={isMobile}
+            files={canvasFiles}
+            onOpenNote={onOpenNote}
+            onJsonChange={handleCanvasChange}
+            onPresence={onPresence}
+            onStatus={onStatus}
+            onStats={onStats}
+          />
+        </Suspense>
       </div>
     )
   }

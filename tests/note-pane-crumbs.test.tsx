@@ -123,8 +123,12 @@ describe('the note pane header', () => {
     expect(host.textContent).not.toContain('permisos heredados')
   })
 
-  it('does the same on a canvas, whose header is the same bar', () => {
+  it('does the same on a canvas, whose header is the same bar', async () => {
     const host = renderPane(note('canvas', '{"nodes":[],"edges":[]}'))
+    // The surface is a lazy chunk. Until it lands the pane shows the reserved
+    // box, so the header above it never moves.
+    expect(host.querySelector('.canvas-loading')).not.toBeNull()
+    await act(async () => {})
     expect(host.querySelector('[data-testid="canvas-surface"]')).not.toBeNull()
     const header = host.querySelector('.doc-header')!
     const crumbs = header.querySelector('.doc-crumbs')!
