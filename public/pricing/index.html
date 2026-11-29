@@ -9,6 +9,29 @@
       content="FireMD pricing: a free daily quota with no card required, then a prepaid balance charged per unit of usage. Cost-plus prices, no subscription, unused credit refundable within 14 days."
     />
     <link rel="canonical" href="https://firemd.app/pricing/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "FireMD",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, macOS, Windows, Linux",
+        "url": "https://firemd.app/",
+        "description": "Collaborative Markdown notes that stay .md files, with a CLI and an MCP server so an AI agent can read and edit them under the same permissions as a person.",
+        "publisher": { "@type": "Organization", "name": "FireMD", "url": "https://firemd.app/" },
+        "offers": [
+      { "@type": "Offer", "name": "Free daily quota", "price": "0", "priceCurrency": "USD" },
+      {
+        "@type": "AggregateOffer",
+        "name": "Prepaid credits",
+        "lowPrice": "1",
+        "highPrice": "100",
+        "priceCurrency": "USD",
+        "offerCount": 3
+      }
+    ]
+      }
+    </script>
     <link rel="alternate" hreflang="en" href="https://firemd.app/pricing/" />
     <link rel="alternate" hreflang="x-default" href="https://firemd.app/pricing/" />
     <meta name="robots" content="index,follow" />

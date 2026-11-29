@@ -29,6 +29,29 @@
          md-sync-app.web.app serve the same app, so point crawlers and
          previews at one URL. -->
     <link rel="canonical" href="https://firemd.app/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "FireMD",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, macOS, Windows, Linux",
+        "url": "https://firemd.app/",
+        "description": "Collaborative Markdown notes that stay .md files, with a CLI and an MCP server so an AI agent can read and edit them under the same permissions as a person.",
+        "publisher": { "@type": "Organization", "name": "FireMD", "url": "https://firemd.app/" },
+        "offers": [
+      { "@type": "Offer", "name": "Free daily quota", "price": "0", "priceCurrency": "USD" },
+      {
+        "@type": "AggregateOffer",
+        "name": "Prepaid credits",
+        "lowPrice": "1",
+        "highPrice": "100",
+        "priceCurrency": "USD",
+        "offerCount": 3
+      }
+    ]
+      }
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://firemd.app/" />
     <meta property="og:title" content="FireMD: Markdown notes" />
