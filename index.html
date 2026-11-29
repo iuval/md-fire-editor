@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The one face the app is set in, fetched with the document instead of
+         after the first paint. With `font-display: swap` and a cold cache the
+         body re-wrapped when the woff2 landed, which is the largest single
+         layout shift on a note load (trace: CLS 0.33 at ~1160 ms). -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/inter-latin-var.woff2"
+      crossorigin
+    />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <!-- iOS ignores the manifest icons and wants an opaque touch icon. -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
