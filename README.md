@@ -177,7 +177,11 @@ aunque el cliente lo intente a mano.
 
 ### Recomendado para producción real
 
-1. Habilitar **App Check** y pasar a *enforced*.
+1. Habilitar **App Check** y pasar a *enforced* — pero antes devolver la
+   inicialización al arranque: `src/lib/appCheckSchedule.ts` la retrasa hasta que
+   la página cargó y el usuario está quieto (o la pestaña queda oculta, o pasan
+   30 s), así que los primeros requests van sin token. En *monitor* eso sólo
+   cuesta cobertura; en *enforced* se rechazan.
 2. Plan **Blaze** + backups/PITR de Firestore.
 3. Definir un presupuesto de alertas: cada sesión de tipeo escribe ~2 updates/s
    mientras se escribe (agrupados a 400 ms). Con uso intensivo conviene subir el
