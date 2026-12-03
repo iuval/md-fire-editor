@@ -15,6 +15,7 @@ import {
   persistentMultipleTabManager,
 } from 'firebase/firestore'
 import firebaseConfig from './firebaseConfig'
+import { scheduleAppCheck } from './lib/appCheckSchedule.ts'
 import { t } from './i18n/index.ts'
 
 let app: FirebaseApp | null = null
@@ -38,28 +39,27 @@ try {
     // it would cut `firemd login` and every `mdfire` command. In monitor mode
     // the SDK only mints tokens, and the console shows how much traffic we
     // would already be rejecting.
-    // It waits for the page to finish loading, because the reCAPTCHA Enterprise
+    // It is scheduled by `scheduleAppCheck`, because the reCAPTCHA Enterprise
     // provider is the heaviest script on the boot path: measured at 265 ms of
     // script eval, ahead of the app's own entry chunk, and the owner of both long
     // tasks in a cold trace. Nothing on the first frame consumes a token — the
     // console only records what it would have rejected — so the provider has no
     // claim on the paint.
     //
-    // Neither `requestIdleCallback` nor `load` alone is late enough. An idle
-    // callback fires in the gaps *between* module fetches, and this app's `load`
-    // lands at ~44 ms while the first contentful paint is at ~420 ms, because the
-    // expensive part (React render, TipTap parse) happens after `load`. Both
-    // variants were measured and both still started the reCAPTCHA fetch before
-    // 90 ms. The settle delay is what actually clears the paint; the idle
-    // callback then keeps it out of the way of whatever runs next, and its
-    // `timeout` guarantees it still happens on a page that never goes idle.
+    // That module starts it after the page has loaded *and* the user has been
+    // quiet for two seconds, at once if the tab goes hidden, and after thirty
+    // seconds regardless. The plain settle delay it replaces cleared the paint
+    // but spent the same 265 ms block on the first keystrokes; `load` alone lands
+    // at ~44 ms, before the React render that paints, and a bare
+    // `requestIdleCallback` fires in the gaps between module fetches — both were
+    // measured, and both still started the reCAPTCHA fetch before 90 ms.
     //
     // The cost is deliberate: in monitor mode the console no longer sees the
-    // first two seconds of requests. Nothing is enforced, so nothing breaks.
-    const APP_CHECK_SETTLE_MS = 2000
+    // requests of a page's first two quiet seconds. Nothing is enforced, so
+    // nothing breaks.
     const appCheckKey = import.meta.env.VITE_APPCHECK_SITE_KEY as string | undefined
     if (appCheckKey) {
-      const startAppCheck = () => {
+      scheduleAppCheck(() => {
         try {
           initializeAppCheck(createdApp, {
             provider: new ReCaptchaEnterpriseProvider(appCheckKey),
@@ -70,23 +70,7 @@ try {
           // observability right now, not a gate.
           console.warn('App Check init failed (ignored while unenforced):', e)
         }
-      }
-      const whenIdle = () => {
-        if (typeof requestIdleCallback === 'function') {
-          requestIdleCallback(startAppCheck, { timeout: 4000 })
-        } else {
-          // Safari only shipped `requestIdleCallback` in 16.4; older engines take
-          // the delay without the idle hint.
-          setTimeout(startAppCheck, 0)
-        }
-      }
-      const schedule = () => setTimeout(whenIdle, APP_CHECK_SETTLE_MS)
-      // No `document` means there is no paint to defer behind (a test or an SSR
-      // pass). Reading it unguarded threw, and the throw was swallowed by the
-      // outer catch — which silently left Firestore uninitialised and broke id
-      // reservation. The guard is the fix, not a formality.
-      if (typeof document === 'undefined' || document.readyState === 'complete') schedule()
-      else window.addEventListener('load', schedule, { once: true })
+      })
     }
 
     authInstance = getAuth(app)
