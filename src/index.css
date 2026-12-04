@@ -3456,12 +3456,27 @@ body.tree-dragging .root-drop {
     visibility: visible;
   }
 
+  /* No bar at this width (see `.pane-head--float`), so the page owns the top of
+     the window: 10px of air instead of a 44px strip plus 24px of padding. The
+     title is pushed down just enough to clear the floating button. */
   .doc {
-    padding: 24px 16px 40vh;
+    padding: 10px 16px 40vh;
+  }
+
+  /* The button is 44px at `top: 8px`, so it ends at 52. The breadcrumb sits
+     beside it (indented) and the title starts below it (54). */
+  .doc-crumbs {
+    /* 40, not 48: the ladder stops at 32 and 40, and 40 already clears the
+       button (which ends at x=52; the page starts at 20). */
+    padding-left: 40px;
+    min-height: 18px;
   }
 
   .inline-title {
     font-size: 1.6em;
+    /* The ladder's step above the 28 the crumbs end at: the title starts below
+       the button instead of beside it. */
+    margin-top: 32px;
   }
 
   /* Touch targets are 44px tall on phones: the bar grows to hold them. */
@@ -3542,6 +3557,41 @@ body.tree-dragging .root-drop {
   .role-select {
     min-height: 44px;
     font-size: 15px;
+  }
+
+  /* ---------- the phone's floating opener ---------- */
+
+  /* The bar is not rendered as chrome on a phone: the page starts at the top of
+     the window. What the bar carried that a phone still needs floats here — the
+     drawer's opener, the presence stack, the active tag filter — over the page
+     rather than above it. `pointer-events: none` on the row keeps the page
+     scrollable everywhere the row is empty. */
+  .pane-head--float {
+    position: fixed;
+    z-index: 45;
+    top: calc(8px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    height: auto;
+    padding: 0;
+    gap: 6px;
+    background: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .pane-head--float > * {
+    pointer-events: auto;
+  }
+
+  /* A surface under the opener: it floats over text, and a bare glyph on a
+     paragraph is unreadable. Same one-step surface and hairline as every other
+     floating thing (menus, the document bar). */
+  .pane-head--float > .icon-btn {
+    background: light-dark(var(--color-bg), var(--color-bg-2-dark));
+    border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
   }
 
   /* ---------- the phone's document bar ---------- */

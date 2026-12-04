@@ -34,6 +34,39 @@ function renderBar() {
   )
 }
 
+describe('the phone variant', () => {
+  it('floats instead of taking a row, and keeps the drawer opener', () => {
+    const el = mount(
+      <PaneBar presence={[]} isMobile onToggleSidebar={() => {}} floating />
+    )
+    const head = el.querySelector('.pane-head')!
+    expect(head.className).toBe('pane-head pane-head--float')
+    // The one control a phone still needs from the bar.
+    expect(head.querySelector('[aria-label="Open notes"]')).not.toBeNull()
+  })
+
+  it('floats the presence stack and the tag filter with it', () => {
+    const el = mount(
+      <PaneBar
+        presence={[{ uid: 'u2', name: 'Ana', color: '#123456', cursor: null } as never]}
+        isMobile
+        onToggleSidebar={() => {}}
+        floating
+        selectedTags={['trabajo']}
+        onClearTags={() => {}}
+      />
+    )
+    const head = el.querySelector('.pane-head--float')!
+    expect(head.querySelector('.avatar-stack')).not.toBeNull()
+    expect(head.querySelector('.pane-filter')).not.toBeNull()
+  })
+
+  it('stays a row when it is not floating', () => {
+    const el = mount(<PaneBar presence={[]} isMobile onToggleSidebar={() => {}} />)
+    expect(el.querySelector('.pane-head')!.className).toBe('pane-head')
+  })
+})
+
 describe('pane bar slots', () => {
   it('gives the whole bar to the tab strip', () => {
     const el = mount(

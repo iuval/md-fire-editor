@@ -1947,8 +1947,13 @@ function AppTree() {
    * The phone's document bar: previous/next, search, new, the open count and
    * the active note's menu. Search reads the notes the workspace already holds,
    * which is all of them — there is no server-side index to promise more.
+   *
+   * It goes away while the drawer is open: the drawer is an overlay at a higher
+   * layer, and a floating bar poking out from under it reads as a broken screen
+   * (the sheet in particular spans the full width and cannot hide behind a
+   * 240px panel).
    */
-  const mobileBar = isMobile && inlinePane ? (
+  const mobileBar = isMobile && inlinePane && !sidebarOpen ? (
     <MobileBar
       tabs={inlinePane.tabs.map((tab) => ({
         id: tab.id,
@@ -2340,6 +2345,7 @@ function AppTree() {
             them would only cost height. */}
         {barNeeded && (
           <PaneBar
+            floating={isMobile}
             presence={presence}
             isMobile={isMobile}
             onToggleSidebar={toggleSidebar}

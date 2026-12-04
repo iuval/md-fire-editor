@@ -10,6 +10,13 @@ interface PaneBarProps {
   onClearTags?: () => void
   /** The focused pane's tab strip, when it lives in this bar. */
   tabs?: React.ReactNode
+  /**
+   * A phone has no bar: the page owns the full height, and the one control the
+   * bar carried that a phone still needs — the drawer's opener — floats over
+   * the top-left corner instead. The presence stack and the tag chips float
+   * with it, so nothing that lived in the bar becomes unreachable.
+   */
+  floating?: boolean
 }
 
 export function PaneBar({
@@ -19,10 +26,11 @@ export function PaneBar({
   selectedTags = [],
   onClearTags,
   tabs,
+  floating = false,
 }: PaneBarProps) {
   const t = useT()
   return (
-    <div className="pane-head">
+    <div className={`pane-head${floating ? ' pane-head--float' : ''}`}>
       {/* A phone has no rail, so the drawer's opener lives here. On desktop the
           collapsed panel's own rail carries the expand button. */}
       {isMobile && (
