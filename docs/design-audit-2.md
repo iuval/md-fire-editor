@@ -145,8 +145,17 @@ light-mode assertion, because today only the dark direction is tested.*
 remaining ~980px holds three unlabeled 28px glyph buttons pinned right, so the widest band on screen
 carries almost no information and no hierarchy.
 *Evidence:* `chrome.tabbarWidth / tabsWidth`.
-**Resolved on phones only** (the strip is not rendered below 768px — A3). Desktop still spends 980px
-of the bar on nothing; that half is open, and it is now a desktop decision rather than a mobile one.
+**Closed — option B, with the actions pinned.** The bar still spans the pane, because the pane's
+actions (split right, split down, close) must sit at a fixed, predictable right edge — a control that
+moves with the tab beside it is one you have to look for. What changed is that the bar now paints
+nothing: no tint, only the hairline that frames the top of the page. The tab keeps its own surface and
+still flows into the page over that line, and the `+` stays with the tabs instead of drifting to the
+far edge. Measured at 1440 with one tab: `background: none`, hairline at y=33 spanning the pane, tab
+at x 246–439, `+` at 443, actions at 1376–1434 against a pane edge of 1440.
+
+Correction to the finding as filed: **one tab per pane is this app's normal state**, not its worst
+case — `selectNote` replaces the active tab rather than adding one (`src/AppTree.tsx:528`). So the
+band was permanent, and "wait until six tabs are open" was never going to happen.
 
 **A6 · Settings is the largest surface and the least composed.** Dialog **860×660**; on the Account
 tab the last control ends **413px** above the bottom edge. The Appearance tab overflows: content

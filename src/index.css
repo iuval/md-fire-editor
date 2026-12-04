@@ -722,9 +722,16 @@ button {
   display: flex;
   align-items: center;
   gap: 4px;
+  /* A row, not a band (A5, option B). The bar spans the pane because the pane's
+     actions have to sit at its right edge — a fixed position you can hit without
+     looking — but it paints nothing: the only thing it draws is the hairline
+     that frames the top of the page. The old full-width tint spent 889 of 1188px
+     on background for one 207px tab. */
+  width: 100%;
+  max-width: 100%;
   /* One compact row: in the single-pane layout it also carries the tabs. */
   height: 34px;
-  background: light-dark(var(--color-bg-2), var(--color-bg-2-dark));
+  background: none;
   flex-shrink: 0;
   padding: 0 6px;
   /* An inset line instead of a border: the selected tab paints over it, so the
@@ -739,6 +746,8 @@ button {
 .pane-head-tabs {
   display: flex;
   align-items: center;
+  /* It fills the row so the pane's actions can be pushed to the far right; the
+     row paints nothing, so filling it costs no chrome (see `.pane-head`). */
   flex: 1;
   /* Full bar height, so the strip inside it is definite and the selected tab
      can stretch down onto the page. */
@@ -956,6 +965,8 @@ button {
    strip must be width-constrained by the bar or its tab list cannot scroll. */
 .tabbar--inline {
   height: 100%;
+  /* The row is transparent: what A5 measured was a band with a surface, not the
+     width. Filling it is what lets `.tabbar-actions` reach the right edge. */
   width: 100%;
   min-width: 0;
   padding: 0;
@@ -970,6 +981,9 @@ button {
 
 .tabbar--inline .tabbar-tabs {
   gap: 2px;
+  /* Content-sized, so the `+` that follows stays next to the last tab and the
+     free space lands before the pane's actions instead of before the `+`. */
+  flex: 0 1 auto;
 }
 
 .tabbar-tabs {
@@ -1185,6 +1199,9 @@ body.tab-dragging .pane-drop {
 }
 
 .tabbar-actions {
+  /* The far right, always: splits are muscle memory, and a button that moves
+     with the tab beside it is a button you have to look for. */
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -3463,20 +3480,29 @@ body.tree-dragging .root-drop {
     padding: 10px 16px 40vh;
   }
 
-  /* The button is 44px at `top: 8px`, so it ends at 52. The breadcrumb sits
-     beside it (indented) and the title starts below it (54). */
-  .doc-crumbs {
+  /* The button is 44px at `top: 8px`, so it ends at 52. What sits first in the
+     header decides how to clear it: a breadcrumb is short and rides beside the
+     button, a title is tall and starts below it. The first version assumed the
+     breadcrumb always exists and put the title under the button for a note at
+     the root of the workspace, where there is no breadcrumb at all. */
+  .doc--text .doc-header > :first-child {
+    margin-top: calc(var(--float-btn, 44px) + var(--float-inset, 8px) - 10px);
+  }
+
+  .doc--text .doc-header > .doc-crumbs:first-child {
+    margin-top: 0;
     /* 40, not 48: the ladder stops at 32 and 40, and 40 already clears the
        button (which ends at x=52; the page starts at 20). */
     padding-left: 40px;
     min-height: 18px;
   }
 
+  .doc--text .doc-header > .doc-crumbs + .inline-title {
+    margin-top: 32px;
+  }
+
   .inline-title {
     font-size: 1.6em;
-    /* The ladder's step above the 28 the crumbs end at: the title starts below
-       the button instead of beside it. */
-    margin-top: 32px;
   }
 
   /* Touch targets are 44px tall on phones: the bar grows to hold them. */
@@ -3566,12 +3592,22 @@ body.tree-dragging .root-drop {
      drawer's opener, the presence stack, the active tag filter — over the page
      rather than above it. `pointer-events: none` on the row keeps the page
      scrollable everywhere the row is empty. */
+  :root {
+    /* The floating opener's box. The page's top clearance is derived from these
+       (see `.doc-header > :first-child`), so a bigger button moves the text. */
+    --float-btn: 44px;
+    --float-inset: 8px;
+  }
+
   .pane-head--float {
     position: fixed;
     z-index: 45;
-    top: calc(8px + env(safe-area-inset-top));
-    left: 8px;
-    right: 8px;
+    top: calc(var(--float-inset) + env(safe-area-inset-top));
+    left: var(--float-inset);
+    right: var(--float-inset);
+    /* `left` and `right` define the box; the row's `width: 100%` would overflow
+       the viewport by the two insets. */
+    width: auto;
     height: auto;
     padding: 0;
     gap: 6px;
