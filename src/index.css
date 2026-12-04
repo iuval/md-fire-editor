@@ -1893,6 +1893,8 @@ body.tab-dragging .pane-drop {
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  /* The same class dresses an <a> where the action leaves the app. */
+  text-decoration: none;
 }
 
 .btn.ghost {
@@ -3540,6 +3542,188 @@ body.tree-dragging .root-drop {
   .role-select {
     min-height: 44px;
     font-size: 15px;
+  }
+
+  /* ---------- the phone's document bar ---------- */
+
+  /* One document at a time on a phone: the strip is gone (see AppTree), and
+     these five controls are where the open documents live. Floating, because
+     a full-width bar would be a second piece of chrome under a page that is
+     supposed to have no frame at this width. */
+  /* The pill's height: 44px targets, 4px of padding each side, 2px of border.
+     The page's bottom clearance is derived from this (see `.scroll`). */
+  .mobile-bar {
+    --mobile-bar-h: 54px;
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .mobile-bar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background: light-dark(var(--color-bg), var(--color-bg-2-dark));
+    border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  }
+
+  /* 44px targets, and the glyph is drawn at 18px inside them: the bar is the
+     most-thumbed surface in the app and the only one that floats. */
+  .mobile-bar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: light-dark(var(--color-text), var(--color-text-dark));
+    cursor: pointer;
+  }
+
+  .mobile-bar-btn:disabled {
+    color: light-dark(var(--color-muted), var(--color-muted-dark));
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .mobile-bar-btn.active {
+    background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
+  }
+
+  /* The count is a fact, so it is set in mono like every other count. */
+  .mobile-bar-count-value {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The panel sits above the pill and is the only thing that scrolls: a list
+     of 40 open documents must not push the bar off the screen. */
+  .mobile-sheet {
+    display: flex;
+    flex-direction: column;
+    max-height: 56svh;
+    overflow: hidden;
+    border-radius: var(--radius-panel);
+    background: light-dark(var(--color-bg), var(--color-bg-2-dark));
+    border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+  }
+
+  .mobile-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: none;
+    padding: 8px 8px 8px 12px;
+    border-bottom: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+  }
+
+  .mobile-sheet-list {
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mobile-sheet-list li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mobile-sheet-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    border: none;
+    border-radius: var(--radius-control);
+    background: none;
+    color: light-dark(var(--color-text), var(--color-text-dark));
+    font-size: 13.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .mobile-sheet-row.active {
+    background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
+  }
+
+  .mobile-sheet-name,
+  .mobile-sheet-snippet {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The reason a body hit matched: one quiet line, mono because it is a
+     quotation of a fact rather than a label. */
+  .mobile-sheet-snippet {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: light-dark(var(--color-muted), var(--color-muted-dark));
+  }
+
+  .mobile-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 8px 8px 8px 12px;
+    border-bottom: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+    color: light-dark(var(--color-muted), var(--color-muted-dark));
+  }
+
+  .mobile-search-field {
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    border: none;
+    background: none;
+    color: light-dark(var(--color-text), var(--color-text-dark));
+    font-size: 15px;
+    /* The native clear button duplicates our own control. */
+    appearance: none;
+  }
+
+  .mobile-search-field:focus {
+    outline: none;
+  }
+
+  .mobile-search-field::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .mobile-search-empty {
+    margin: 0;
+    padding: 12px;
+  }
+
+  /* The bar floats over the page: the last line of a note must be able to
+     scroll clear of it, not hide underneath. Derived from the bar's own height
+     rather than a magic 76 — a second button row would otherwise silently
+     start covering the last line. */
+  .scroll {
+    padding-bottom: calc(var(--mobile-bar-h, 54px) + 10px + 16px);
   }
 
   /* A centered 440px dialog on a 390px phone is a squeezed card; from the

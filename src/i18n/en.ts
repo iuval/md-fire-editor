@@ -137,6 +137,29 @@ export const en = {
     closePane: 'Close pane',
     renameOf: 'Rename {title}',
   },
+  /**
+   * The phone's floating bar: one document at a time, and the only place the
+   * open documents are managed. Desktop keeps the tab strip instead.
+   */
+  mobileBar: {
+    label: 'Document bar',
+    previous: 'Previous note',
+    next: 'Next note',
+    newNote: 'New note',
+    openOne: '{count} open note',
+    openOther: '{count} open notes',
+    search: 'Search notes',
+    menu: 'Note actions',
+    switcher: 'Open notes',
+    close: 'Close {title}',
+    searchPlaceholder: 'Search notes…',
+    results: 'Results',
+    noResults: 'No note matches “{query}”.',
+    resultCount: '{count} result',
+    resultCountOther: '{count} results',
+    inNote: 'In note',
+    clear: 'Clear search',
+  },
   paneBar: {
     openNotes: 'Open notes',
     tagFilterActive: 'Tag filter on',
@@ -304,14 +327,14 @@ export const en = {
       appearance: 'Appearance',
       order: 'Order',
       usage: 'Usage',
-      agents: 'Agents',
+      agents: 'Agents & Sync',
       vault: 'Vault',
     },
     hints: {
       appearance: 'Theme and typefaces',
       order: 'How the root list is sorted',
       usage: 'Cost, balance and diagnostics',
-      agents: 'Agents connected to this account',
+      agents: 'Agents and the desktop apps',
       vault: 'Export or import your notes',
     },
     account: {
@@ -566,8 +589,9 @@ export const en = {
     copyPrompt: 'Copy prompt',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it by hand.',
-    syncApp: 'Only want your notes synced with a local folder, without an agent?',
-    syncAppLink: 'Download FireMD Sync.',
+    syncTitle: 'Desktop apps',
+    syncApp: 'Want your notes synced with a local folder, on your desktop or phone, with no agent?',
+    syncAppLink: 'Download the desktop apps.',
     listError:
       'The list could not load: {message}. If you just updated the app, the new rules are not published yet.',
     empty: 'No agents yet. Install the CLI and run `firemd login`: it registers itself.',

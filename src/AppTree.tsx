@@ -6,6 +6,7 @@ import { PaneBar } from './components/PaneBar'
 import { SyncAnnouncer } from './components/SyncAnnouncer'
 import { paneBarNeeded } from './lib/paneBar'
 import { TabStrip } from './components/TabStrip'
+import { MobileBar } from './components/MobileBar'
 import type { PaneTabDrop } from './components/NotePane'
 import type { DropZone, TabDragSource } from './lib/tabDrag'
 import { Menu, type MenuItem } from './components/Menu'
@@ -1846,6 +1847,27 @@ function AppTree() {
   const userName = user?.displayName || user?.email?.split('@')[0] || ''
 
   const tagTree = useMemo(() => buildTagTree(notes), [notes])
+  /**
+   * What the phone's search reads: a title and a body per note, and nothing
+   * else. The bar does not need tabs, roles, versions or timestamps, and a
+   * projection this small is what keeps typing in the editor from handing the
+   * bar a new object graph on every keystroke.
+   *
+   * The body is `bodies[id] ?? markdown`: a note's text lives in its own
+   * document, which only the panes subscribe to, so a note that was never
+   * opened has a title to match and no body to search. That is the honest limit
+   * of a search with no index — reading every body to fill a phone search box
+   * would be one read per note.
+   */
+  const searchableNotes = useMemo(
+    () =>
+      notes.map((note) => ({
+        id: note.id,
+        title: note.title,
+        markdown: bodies[note.id] ?? note.markdown ?? '',
+      })),
+    [notes, bodies]
+  )
   const visibleNotes = selectedTags.length
     ? notes.filter((note) => matchesTagFilter(note.tags, selectedTags))
     : notes
@@ -1898,7 +1920,12 @@ function AppTree() {
    * With a single pane there is no reason for a second bar: its tabs move into
    * the top bar (see `panes`/`inlinePane` above).
    */
-  const inlineTabs = inlinePane ? (
+  /**
+   * A phone shows one document at a time, so it has no strip: the open
+   * documents are managed from the floating bar at the bottom of the window
+   * (see `mobileBar` below). Desktop keeps the strip in the top bar.
+   */
+  const inlineTabs = inlinePane && !isMobile ? (
     <TabStrip
       compact
       paneId={inlinePane.id}
@@ -1915,6 +1942,32 @@ function AppTree() {
       {...splitActions(inlinePane.id)}
     />
   ) : undefined
+
+  /**
+   * The phone's document bar: previous/next, search, new, the open count and
+   * the active note's menu. Search reads the notes the workspace already holds,
+   * which is all of them — there is no server-side index to promise more.
+   */
+  const mobileBar = isMobile && inlinePane ? (
+    <MobileBar
+      tabs={inlinePane.tabs.map((tab) => ({
+        id: tab.id,
+        noteId: tab.noteId,
+        title: titles.get(tab.noteId) ?? '',
+      }))}
+      activeTabId={inlinePane.activeTabId}
+      notes={searchableNotes}
+      onActivate={(tabId) => activateTab(inlinePane.id, tabId)}
+      onClose={(tabId) => closePaneTab(inlinePane.id, tabId)}
+      onOpenNote={(noteId) => openNote(noteId)}
+      onNewNote={() => void handleNewNote(targetFolder ?? undefined, inlinePane.id)}
+      onMenu={(pos) => {
+        const current = activeTab(inlinePane)
+        const target = current ? noteFor(current.noteId) : null
+        if (target) setNoteMenu({ note: target, ...pos })
+      }}
+    />
+  ) : null
 
   // No tabs to host, no filter, nobody else editing: the panes start at the
   // top of the window (see `paneBarNeeded`).
@@ -2295,6 +2348,8 @@ function AppTree() {
             tabs={inlineTabs}
           />
         )}
+
+        {mobileBar}
 
         <Suspense
           fallback={
