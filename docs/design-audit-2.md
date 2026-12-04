@@ -47,7 +47,7 @@ string.
 |---|----------|-------------|
 | **A1** | **Arrow-key tree** (user: "i like the arrows"), and **Space starts editing the title** | the tree is one roving tab stop: arrows move, Right/Left open and close, Enter opens, Space opens + selects the title, Shift+F10 / context-menu key reaches the row's own menu. The per-row "Actions" buttons leave the tab order (`tabindex="-1"`) but stay mouse-reachable. **Shipped.** |
 | **A2** | **No change — deliberate** (the flat, identically-named list is how the *test* notes are written, not a design defect) | dropped from the list. The 30px row and the `name` sort stay as they are; A1 removes the cost that mattered (the tab stops), and no grouping is added. |
-| **A3** | **Mobile is one document at a time**: no tab strip on a phone, and a floating bottom bar manages the open documents (previous / next / new / count / menu), the way Obsidian mobile does | replaces the "two competing titles" reading of A3. The title question is now a *separate* open question (see below), not a mobile-layout one. |
+| **A3** | **Mobile is one document at a time**: no tab strip on a phone, and a floating bottom bar manages the open documents (previous / next / **search** / new / count / menu), the way Obsidian mobile does | replaces the "two competing titles" reading of A3. The title question is now a *separate* open question (see below), not a mobile-layout one. **Shipped:** `MobileBar.tsx`, 14 tests, Lighthouse mobile a11y **100** with 0 failing audits. Search reads titles always and bodies only where one is loaded — a body lives in its own document, so reading all of them would be one read per note. |
 
 ---
 
@@ -144,7 +144,9 @@ light-mode assertion, because today only the dark direction is tested.*
 **A5 · The tab strip is 82% dead.** `.tabbar` is **1,188px** wide; the tabs occupy **206.5px**. The
 remaining ~980px holds three unlabeled 28px glyph buttons pinned right, so the widest band on screen
 carries almost no information and no hierarchy.
-*Evidence:* `chrome.tabbarWidth / tabsWidth`. *Fix in **P1** (`distill`).*
+*Evidence:* `chrome.tabbarWidth / tabsWidth`.
+**Resolved on phones only** (the strip is not rendered below 768px — A3). Desktop still spends 980px
+of the bar on nothing; that half is open, and it is now a desktop decision rather than a mobile one.
 
 **A6 · Settings is the largest surface and the least composed.** Dialog **860×660**; on the Account
 tab the last control ends **413px** above the bottom edge. The Appearance tab overflows: content
