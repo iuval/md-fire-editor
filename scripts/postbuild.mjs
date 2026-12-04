@@ -3,6 +3,8 @@
 //   /        the single-page app, built by Vite: the editor, first frame
 //   /info/   the static page that explains the product, for crawlers, link
 //            previews and the OAuth review
+//   /cli/    the agent CLI as static files plus the generated installer, so
+//            `/agent.md` can be followed without a checkout (cli-bundle.mjs)
 //
 // Vite writes the app to the output root and this script used to move it down to
 // `/app/`, because Google's review fetched `/` without JavaScript and read an
@@ -77,5 +79,14 @@ if (existsSync(join(dist, 'app'))) rmSync(join(dist, 'app'), { recursive: true }
 // produced and write the manifest `/downloads/` reads.
 const { publishDownloads } = await import('./downloads.mjs')
 publishDownloads()
+
+// The agent CLI is published as static files under `/cli/`, installer included,
+// so `/agent.md` can be followed by an agent that has nothing but sh, curl and
+// node. Without the public key the installer cannot write `.env`, and a CLI that
+// cannot reach Firestore is worse than a 404: skip and say so.
+const { envApiKey, publishCli } = await import('./cli-bundle.mjs')
+const apiKey = envApiKey()
+if (apiKey) publishCli({ apiKey })
+else console.log('cli: no public Firebase key in .env, /cli/ not published')
 
 console.log('postbuild: / is the app, /info/ is the page that explains it')

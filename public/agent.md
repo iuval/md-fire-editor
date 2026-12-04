@@ -15,43 +15,78 @@ literal strings below are the ones to match.
 
 ## 1. Install
 
-The CLI ships with FireMD (`agent/cli.mjs`). It is not published to a public registry yet,
-and the source repository is private while the product is in beta, so there is no public
-download command to copy here.
-
-If you do not have these files, ask the user for the path to their FireMD checkout, or for
-the CLI package they downloaded. Do not guess an install command and do not look for this
-CLI on a public registry: it is not published yet.
-
-It needs **Node 20 or newer**. To avoid typing the path, set an alias:
+One command. No registry, no checkout, and nothing to ask the user for:
 
 ```bash
-alias firemd="node /path/to/firemd/agent/cli.mjs"
+curl -fsSL https://firemd.app/cli/install.sh | sh
 ```
 
-Every example on this page uses `firemd`.
+It needs **Node 20 or newer** (`node -v`). The installer stops with a clear message when it
+cannot find Node, `curl` (or `wget`) and `sha256sum` (or `shasum`).
 
-`firemd login` needs the public Firebase web key that the app already uses. The CLI reads
-`FIREMD_API_KEY` from the environment, and when that variable is absent it reads the `.env`
-file of the folder you run it from (or of the project root). `FIREMD_PROJECT` defaults to
-`md-sync-app` and `FIREMD_SITE` to `https://firemd.app`.
+What it does, so nothing is a surprise:
 
-Check that it responds:
+- downloads the CLI modules to `~/.local/share/firemd/cli/`, checking the sha256 of each one;
+- writes the public Firebase web key to `~/.config/firemd/.env`, mode 0600;
+- writes a launcher to `~/.local/bin/firemd`, and prints the `PATH` line when that folder is
+  not on it yet.
+
+Running it again replaces the files and keeps the session. A download that does not match
+its hash fails the install and leaves nothing behind.
+
+Check that it answers:
 
 ```bash
 firemd --help
 ```
 
+`FIREMD_PROJECT` defaults to `md-sync-app` and `FIREMD_SITE` to `https://firemd.app`. The
+public key is read from `FIREMD_API_KEY` in the environment first, then from
+`~/.config/firemd/.env`, which is the file the installer just wrote.
+
 ---
 
-## 2. Sign in (always the first step)
+## 2. Sign in (the one step the user does)
+
+There is no password to ask for and no token to copy: the security rules apply to the
+session, so the user authorises it once from the app. Pick the path that matches where you
+are running.
+
+### No browser here (the usual case): an anonymous agent
+
+```bash
+firemd login --agent
+```
+
+```
+ok uid Xk2mQ9vT4bLpR7sN1cZ8hJ3dF5gA
+codigo 7f3a-2b91-c4d5
+```
+
+Ask the user to paste the **uid** in the app: account menu, *Connected agents*, *Link an
+anonymous agent (optional)*, then choose a folder and a role (Read only or Can edit). Wait
+for them to say it is done and confirm with `firemd whoami`: the first line is that uid.
+
+That identity sees **only** the folder they picked, and they can take it away from Share
+when the task ends. Two limits to know before promising anything:
+
+- The rules refuse `create` for anonymous identities, so `firemd new` and a new file in
+  `vault push` fail with `PERMISSION_DENIED`. Ask for the normal login when the task needs
+  new notes.
+- Editing (`patch`, `append`, `rm`) works within the role, and `agent ops` count against the
+  user's daily quota.
+
+The session lives in `~/.config/firemd/credentials.json` (mode 0600) and refreshes itself.
+
+### The user is at this machine: their own account
 
 ```bash
 firemd login
 ```
 
-This opens the system browser on the user's site. They authorise with their Google account
-and the session comes back to the CLI. When it finishes it prints:
+This opens the system browser on the site. They authorise with their Google account and the
+session comes back to the CLI, which registers itself as a connected agent of the account.
+When it finishes it prints:
 
 ```
 ok Ana's MacBook · cli
@@ -59,46 +94,25 @@ ana@example.com
 agente 3f9a1c2b
 ```
 
-The name defaults to the machine hostname plus ` · cli`; the user can change it in the app.
-That session is registered as a **connected agent** of the account. The user sees it in the
-app (account menu → Connected agents) and can rename it there or with
-`firemd name "another name"`.
+The name defaults to the machine hostname plus ` · cli`; the user can rename it in the app
+(account menu, *Connected agents*) or you can with `firemd name "another name"`.
 
-Credentials are stored in `~/.config/firemd/credentials.json` with 0600 permissions. The
-access token refreshes itself; there is no need to sign in again unless the user disconnects
-the session.
+Never ask the user for their Google password, a two factor code, or a copy of
+`~/.config/firemd/credentials.json`. `firemd login` and `firemd login --agent` are the only
+ways in, and the second needs nothing from them but one pasted uid.
 
-### When no browser is available
+### Last resort: a token minted in the app
 
-`firemd login` needs a browser. On a machine without a graphical environment, the user can
-generate a token in the web app and pass it through an environment variable:
+When `firemd login` cannot open a browser and the user cannot paste a uid either, they can
+copy a token out of the web app:
 
 ```bash
 export FIREMD_ID_TOKEN="<token>"
 ```
 
-An external token does not refresh: it expires in one hour. This is the last resort, for
-tests and CI. With it, `firemd whoami` prints `(token externo)` instead of an email.
-
-If you have no browser, ask the user to run `firemd login` on a machine that does, and to
-copy `~/.config/firemd/credentials.json` (mode 0600) to the same path on yours.
-`FIREMD_ID_TOKEN` is for tests, not for a real session.
-
-### Anonymous agent mode (optional)
-
-If the user does not want to grant their whole account, they can create a separate identity:
-
-```bash
-firemd login --agent
-```
-
-It prints the new account's uid (28 characters) and a short 12-character code made from that
-same uid. The user pastes the **uid** into the app, under *Connected agents → Link an
-anonymous agent (optional)*, picks a folder and a role (Read only or Can edit). From then on
-that identity only sees that folder. It is the older model and still works for reading and
-editing, but the security rules refuse `create` for anonymous identities: `firemd new` and
-new files in `vault push` fail with `PERMISSION_DENIED`. Create notes with the normal login.
-`firemd whoami` shows the same uid (first line) and code (`codigo …`).
+An external token does not refresh: it expires in one hour. `firemd whoami` prints
+`(token externo)` instead of an email. `FIREMD_ID_TOKEN` is for tests and CI, not for a real
+session.
 
 ---
 

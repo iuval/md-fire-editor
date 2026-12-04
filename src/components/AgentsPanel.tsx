@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bot, Check, Copy, Pencil, X } from 'lucide-react'
+import { Bot, Check, Copy, Download, Pencil, X } from 'lucide-react'
 import { roleLabel, type Folder, type Role } from '../lib/notes'
 import { cleanAgentName, MAX_AGENT_NAME, type Agent } from '../lib/agents'
 import { AGENT_GUIDE_URL, AGENT_PROMPT } from '../lib/agentPrompt'
@@ -126,6 +126,21 @@ export function AgentsPanel({ agents, error: listError, folders, onRename, onLin
         .
       </p>
 
+      {/* The other half of the tab: notes on a desktop or phone without an
+          agent. It sits above the prompt because it is the shorter path —
+          install, sign in, done — and the prompt is the longer one. */}
+      <section className="agent-prompt" aria-labelledby="agent-sync-title">
+        <p id="agent-sync-title" className="agent-prompt-title">
+          {t('agents.syncTitle')}
+        </p>
+        <p className="hint">{t('agents.syncApp')}</p>
+        <div className="row">
+          <a className="btn ghost" href="/downloads/" target="_blank" rel="noreferrer">
+            <Download size={13} /> {t('agents.syncAppLink')}
+          </a>
+        </div>
+      </section>
+
       {listError && (
         <p className="hint tone-danger">
           {t('agents.listError', { message: listError })}
@@ -208,13 +223,6 @@ export function AgentsPanel({ agents, error: listError, folders, onRename, onLin
           </span>
         </div>
       </section>
-
-      <p className="hint">
-        {t('agents.syncApp')}{' '}
-        <a href="/downloads/" target="_blank" rel="noreferrer">
-          {t('agents.syncAppLink')}
-        </a>
-      </p>
 
       <details className="agent-anon">
         <summary>{t('agents.anonTitle')}</summary>

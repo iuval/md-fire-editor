@@ -136,6 +136,24 @@ async function probeHost(host) {
     )
   }
 
+  // The install command the guide hands to an agent has to answer over plain
+  // HTTPS, with the modules behind it: a deploy that drops `/cli/` turns
+  // `/agent.md` into a dead end, and nothing else would notice.
+  const installer = await getPath(host, '/cli/install.sh')
+  check(installer.status === 200, `${host} GET /cli/install.sh == 200`, String(installer.status))
+  check(
+    installer.body.includes('FIREMD_API_KEY=') && installer.body.includes('sha256sum'),
+    `${host} installer carries the key and the checksums`,
+    `${installer.body.length} bytes`
+  )
+  const entry = await getPath(host, '/cli/cli.mjs')
+  check(entry.status === 200, `${host} GET /cli/cli.mjs == 200`, String(entry.status))
+  check(
+    entry.body.includes('firemd — notas FireMD'),
+    `${host} /cli/cli.mjs is the CLI`,
+    entry.headers['content-type'] ?? 'missing content-type'
+  )
+
   check(
     res.headers['content-type']?.startsWith('text/html'),
     `${host} content-type html`,

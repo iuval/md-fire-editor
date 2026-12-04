@@ -32,9 +32,17 @@ describe('agent handoff prompt', () => {
   })
 
   it('relies on fallbacks that the guide actually contains', () => {
-    expect(agent).toContain('ask the user for the path')
+    expect(agent).toContain('firemd login --agent')
     expect(agent).toContain('~/.config/firemd/credentials.json')
     expect(agent).toMatch(/`FIREMD_ID_TOKEN` is for tests/)
+  })
+
+  it('tells the agent that installing is its job, not the user’s', () => {
+    // The prompt is what the user pastes. An agent that reads "ask me for the
+    // CLI files" stops instead of installing them.
+    expect(AGENT_PROMPT).toContain('Install the CLI yourself')
+    expect(AGENT_PROMPT).toContain('one-command installer')
+    expect(AGENT_PROMPT).not.toContain('ask me exactly what to provide')
   })
 
   it('uses no em dashes', () => {

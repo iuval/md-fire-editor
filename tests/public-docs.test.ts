@@ -68,9 +68,15 @@ describe('public docs: no dead ends', () => {
     }
   })
 
-  it('says out loud that the CLI is not publicly distributed yet', () => {
-    expect(llms).toMatch(/not on a public registry yet/)
-    expect(agent).toMatch(/not published to a public registry yet/)
+  it('gives an agent a one-command install with no human in the middle', () => {
+    // The whole point of the guide: an agent that has only sh, curl and node
+    // must be able to get the CLI without asking the user for files.
+    const install = 'curl -fsSL https://firemd.app/cli/install.sh | sh'
+    expect(agent).toContain(install)
+    expect(llms).toContain(install)
+    expect(agent).not.toContain('ask the user for the path')
+    expect(agent).not.toMatch(/not published to a public registry yet/)
+    expect(llms).not.toMatch(/not on a public registry yet/)
   })
 
   it('is written in English', () => {
@@ -147,12 +153,13 @@ describe('agent.md', () => {
     expect(agent).toMatch(/--prune/)
   })
 
-  it('gives an agent with no files or browser a way to ask', () => {
-    // The handoff prompt (Settings → Connected agents) only tells the agent to
-    // follow this page, so these two escapes have to be written here.
-    expect(agent).toContain('ask the user for the path')
+  it('gives an agent with no browser a way to sign in, and forbids asking for a password', () => {
+    // The handoff prompt only tells the agent to follow this page, so the
+    // browserless path and the boundary of what it may ask for live here.
+    expect(agent).toContain('firemd login --agent')
     expect(agent).toContain('~/.config/firemd/credentials.json')
     expect(agent).toMatch(/`FIREMD_ID_TOKEN` is for tests/)
+    expect(agent).toMatch(/Never ask the user for their Google password/)
   })
 
   it('says how the CLI finds the public Firebase key', () => {

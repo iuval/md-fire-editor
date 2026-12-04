@@ -49,25 +49,37 @@ function handshakeOrigins() {
 
 
 /**
- * Public Firebase web key, read from the `.env` Vite uses for the app.
+ * Public Firebase web key, read from the `.env` files the product writes.
  *
- * The CLI ships inside the repo and `firemd login` runs before any build, so
- * asking the user to export the key would make the documented first step fail.
- * The key is public (it ships in the bundle) and restricted by referrer, so
- * falling back to the file is safe. Without the file (a copy of the CLI outside
- * the repo) the error still names the variable to set.
+ * Two shapes have to work. Inside the repo (and on a machine where the CLI was
+ * installed by `install.sh`) the key sits in a `.env` next to the code, written
+ * under either the CLI name or the Vite name the app uses. `firemd login` can be
+ * the very first command after `git clone`, so asking for an export would make
+ * the documented first step fail. The key is public (it ships in the bundle) and
+ * restricted by referrer, so falling back to a file is safe.
  */
 function dotEnvKey() {
   const here = dirname(fileURLToPath(import.meta.url))
-  for (const dir of [process.cwd(), join(here, '..')]) {
+  const roots = [
+    process.cwd(),
+    join(here, '..'),
+    // Where `install.sh` leaves it, next to the credentials.
+    join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'firemd'),
+  ]
+  for (const dir of roots) {
     const path = join(dir, '.env')
     if (!existsSync(path)) continue
+    let text
     try {
-      const match = /^FIREMD_API_KEY=(.*)$/m.exec(readFileSync(path, 'utf8'))
+      text = readFileSync(path, 'utf8')
+    } catch {
+      continue // Unreadable: try the next location.
+    }
+    // The CLI name wins over the Vite one when a file carries both.
+    for (const name of ['FIREMD_API_KEY', 'VITE_FIREBASE_API_KEY']) {
+      const match = new RegExp(`^${name}=(.*)$`, 'm').exec(text)
       const value = match?.[1]?.trim().replace(/^["']|["']$/g, '')
       if (value) return value
-    } catch {
-      // Unreadable: try the next location.
     }
   }
   return null

@@ -128,11 +128,11 @@ describe('lista de agentes', () => {
     expect(document.body.textContent).toContain('Copied')
   })
 
-  it('ofrece la app de escritorio como alternativa sin agente', () => {
+  it('ofrece las apps de escritorio como alternativa sin agente', () => {
     mount([])
     const link = document.querySelector<HTMLAnchorElement>('a[href="/downloads/"]')
     expect(link).not.toBeNull()
-    expect(link!.textContent).toContain('Download FireMD Sync')
+    expect(link!.textContent).toContain('Download the desktop apps')
   })
 
   it('deja el pareado anónimo plegado', () => {

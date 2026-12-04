@@ -196,6 +196,17 @@ La guía completa para agentes está publicada en **`/agent.md`** (con índice e
 `/llms.txt`): instalación, login, comandos, permisos y códigos de salida. Es la referencia
 que conviene darle a un agente.
 
+El CLI también se publica en el sitio, así un agente se instala solo, sin checkout:
+
+```bash
+curl -fsSL https://firemd.app/cli/install.sh | sh
+```
+
+Deja los módulos en `~/.local/share/firemd/cli` (verificando el sha256 de cada uno), el
+lanzador en `~/.local/bin/firemd` y la clave pública en `~/.config/firemd/.env` (0600). Lo
+genera `scripts/cli-bundle.mjs` durante `npm run build`; `scripts/check-site.mjs` comprueba
+que el deploy lo sirva.
+
 ```bash
 npm run firemd -- login       # entra con tu cuenta (abre el navegador)
 npm run firemd -- whoami      # email, agente y uid
