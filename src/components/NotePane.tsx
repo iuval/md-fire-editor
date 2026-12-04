@@ -55,6 +55,11 @@ interface NoteDocumentProps {
   onPresence: (users: AwarenessUser[]) => void
   onStatus: (status: ProviderStatus) => void
   onStats?: (stats: SyncStats) => void
+  /**
+   * Bumped when the title is asked for from outside the pane (Space on the
+   * tree row). A counter, not a boolean, so asking twice works twice.
+   */
+  focusTitle?: number
 }
 
 /**
@@ -76,6 +81,7 @@ function NoteDocument({
   onPresence,
   onStatus,
   onStats,
+  focusTitle = 0,
 }: NoteDocumentProps) {
   const t = useT()
   const [title, setTitle] = useState(note.title)
@@ -114,6 +120,17 @@ function NoteDocument({
     if (!justCreated || !editable) return
     titleRef.current?.focus()
   }, [justCreated, editable])
+
+  // Space on the note's row in the tree: the title becomes a field with its
+  // text selected, so the next keystroke replaces the name instead of adding
+  // to it. `focusTitle` is bumped by the sidebar, never by this component.
+  useEffect(() => {
+    if (!focusTitle) return
+    const input = titleRef.current
+    if (!input) return
+    input.focus()
+    input.select()
+  }, [focusTitle])
 
   useEffect(() => {
     // Follow external renames (agent, another device) unless the user is typing.
@@ -387,6 +404,8 @@ interface NotePaneProps {
   onImport: () => void
   /** No notes at all yet: the empty pane carries the onboarding actions. */
   emptyWorkspace: boolean
+  /** Bumped by the tree's Space: the title takes the caret and selects itself. */
+  titleFocus?: number
   /** Splits are plain buttons in the strip; absent on a phone. */
   onSplitRight?: () => void
   onSplitDown?: () => void
@@ -431,6 +450,7 @@ export function NotePane({
   onNewNote,
   onRenameNote,
   onClosePane,
+  titleFocus = 0,
   hideTabs = false,
   tabDrop,
   creating = false,
@@ -540,6 +560,7 @@ export function NotePane({
             onPresence={focused ? onPresence : ignorePresence}
             onStatus={focused ? onStatus : ignoreStatus}
             onStats={focused ? onStats : ignoreStats}
+            focusTitle={focused ? titleFocus : 0}
           />
         )}
       </div>

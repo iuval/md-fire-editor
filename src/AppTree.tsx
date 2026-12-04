@@ -415,6 +415,11 @@ function AppTree() {
   const [noteMenu, setNoteMenu] = useState<{ note: Note; x: number; y: number } | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(initialExpanded)
   const [presence, setPresence] = useState<AwarenessUser[]>([])
+  /**
+   * Space on a tree row asks the pane for the title. A counter rather than a
+   * flag: the same request has to work on the same note twice in a row.
+   */
+  const [titleFocus, setTitleFocus] = useState(0)
   const [status, setStatus] = useState<ProviderStatus>({
     connected: false,
     offline: false,
@@ -2227,6 +2232,14 @@ function AppTree() {
         onNewFolder={() => void handleNewFolder(targetFolder?.id ?? null)}
         onNewCanvas={() => handleNewCanvas(targetFolder ?? undefined)}
         onNoteMenu={(note, pos) => setNoteMenu({ note, ...pos })}
+        onEditNoteTitle={(noteId) => {
+          // The row already selected the note; this only asks the pane for the
+          // title, and only when the note is writable (a shared read-only note
+          // would take the caret into a field it refuses).
+          const target = notesById[noteId] ?? notesByIdFromList.get(noteId)
+          if (!target || !noteCanEdit(target, folders, user?.uid)) return
+          setTitleFocus((count) => count + 1)
+        }}
         rootSort={rootSort}
         editingFolderId={newFolderId}
         targetFolderId={targetFolder?.id ?? null}
@@ -2326,6 +2339,7 @@ function AppTree() {
                 onNewNote={() => void handleNewNote(targetFolder ?? undefined, pane.id)}
                 onRenameNote={renameNote}
                 onClosePane={panes.length > 1 ? () => closePaneAt(pane.id) : undefined}
+                titleFocus={pane.id === focusedPaneId ? titleFocus : 0}
                 hideTabs={pane.id === inlinePane?.id}
                 tabDrop={
                   isMobile

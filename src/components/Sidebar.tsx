@@ -58,6 +58,12 @@ export interface SidebarProps {
   onNewCanvas: () => void
   /** Per-note actions (share, order, export, move, delete) live on the row. */
   onNoteMenu: (note: Note, pos: { x: number; y: number }) => void
+  /**
+   * Space on a focused row: the note opens and its title becomes an editable
+   * field. Absent when the pane cannot write (a visitor, a note being created),
+   * which leaves Space as plain selection.
+   */
+  onEditNoteTitle?: (noteId: string) => void
   rootSort: SortMode
   /** Manual moves applied locally while the write is in flight. */
   orderOverrides?: Record<string, string[]>
@@ -187,6 +193,7 @@ export function Sidebar({
   onNewFolder,
   onNewCanvas,
   onNoteMenu,
+  onEditNoteTitle,
   rootSort,
   orderOverrides,
   editingFolderId,
@@ -225,6 +232,15 @@ export function Sidebar({
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   /** The root strip is the landing place instead. */
   const [rootOver, setRootOver] = useState(false)
+  /**
+   * The tree's single tab stop (roving tabindex). Before this, every row cost
+   * two stops — itself and its "Actions" button — so a 26-note workspace put
+   * the note body 79 Tab presses away. `null` means "not chosen yet": the
+   * active note's row holds the stop, and the effect below falls back to the
+   * first row when the active note is not in the tree at all.
+   */
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const treeRef = useRef<HTMLDivElement>(null)
   const identityRef = useRef<HTMLDivElement>(null)
 
   // The status word and the notice are popovers in the footer: tap to read,
@@ -347,6 +363,132 @@ export function Sidebar({
       .filter(Boolean)
     return ordered
   }
+
+  /* ---------------------------------------------------------------- tree keys */
+
+  /** Rows in paint order: the same order arrow keys travel. */
+  const rowElements = () =>
+    Array.from(treeRef.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])
+
+  const focusRow = (row: HTMLElement | null | undefined) => {
+    if (!row) return
+    setFocusKey(row.dataset.treeKey ?? null)
+    row.focus()
+  }
+
+  /**
+   * The tree's keyboard model, on the container rather than on 2N handlers.
+   *
+   * Arrows move, Right/Left open, close and step between levels, Enter opens,
+   * Space opens *and* starts editing the title, Shift+F10 / the context-menu key
+   * reaches the row's own menu — which is what makes it affordable to take the
+   * "Actions" buttons out of the tab order.
+   */
+  const onTreeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement
+    // A row can hold an input (naming a new folder): typing is not navigation.
+    if (target.closest('input, textarea, [contenteditable="true"]')) return
+    const row = target.closest<HTMLElement>('[role="treeitem"]')
+    if (!row) return
+
+    const all = rowElements()
+    const index = all.indexOf(row)
+    if (index < 0) return
+
+    const kind = row.dataset.treeKind
+    const id = row.dataset.treeId ?? ''
+    const expanded = row.getAttribute('aria-expanded') === 'true'
+    const menuAt = (rect: DOMRect) => ({ x: Math.round(rect.left + 12), y: Math.round(rect.bottom) })
+
+    switch (event.key) {
+      case 'ArrowDown':
+        focusRow(all[index + 1])
+        break
+      case 'ArrowUp':
+        focusRow(all[index - 1])
+        break
+      case 'Home':
+        focusRow(all[0])
+        break
+      case 'End':
+        focusRow(all[all.length - 1])
+        break
+      case 'ArrowRight':
+        if (kind !== 'folder') break
+        if (!expanded) onToggleFolder(id)
+        else {
+          const child = all[index + 1]
+          // Only a row that is actually this folder's child counts as "inside".
+          if (child && child.dataset.treeParent === `f:${id}`) focusRow(child)
+        }
+        break
+      case 'ArrowLeft': {
+        if (kind === 'folder' && expanded) {
+          onToggleFolder(id)
+          break
+        }
+        const parent = row.dataset.treeParent
+        if (parent) focusRow(all.find((candidate) => candidate.dataset.treeKey === parent))
+        break
+      }
+      case 'Enter':
+        if (kind === 'folder') onToggleFolder(id)
+        else onSelect(id)
+        break
+      case ' ':
+      case 'Spacebar':
+        if (kind === 'folder') onToggleFolder(id)
+        else {
+          onSelect(id)
+          onEditNoteTitle?.(id)
+        }
+        break
+      case 'ContextMenu':
+        if (kind === 'folder') {
+          const folder = byId.get(id)
+          if (folder) onFolderMenu(folder, menuAt(row.getBoundingClientRect()))
+        } else {
+          const target2 = notes.find((candidate) => candidate.id === id)
+          if (target2) onNoteMenu(target2, menuAt(row.getBoundingClientRect()))
+        }
+        break
+      case 'F10': {
+        if (!event.shiftKey) return
+        if (kind === 'folder') {
+          const folder = byId.get(id)
+          if (folder) onFolderMenu(folder, menuAt(row.getBoundingClientRect()))
+        } else {
+          const target2 = notes.find((candidate) => candidate.id === id)
+          if (target2) onNoteMenu(target2, menuAt(row.getBoundingClientRect()))
+        }
+        break
+      }
+      default:
+        return
+    }
+    // Space would scroll the panel, Tab would leave the tree, Home/End would
+    // jump the scroller: every handled key owns the event.
+    event.preventDefault()
+  }
+
+  /**
+   * Keep one row tabbable even when the chosen one is gone (its folder was
+   * collapsed) or was never chosen and the active note is filtered out. Without
+   * this the tree would drop out of the tab order entirely.
+   */
+  useEffect(() => {
+    const tree = treeRef.current
+    if (!tree) return
+    if (tree.querySelector('[role="treeitem"][tabindex="0"]')) return
+    const first = tree.querySelector<HTMLElement>('[role="treeitem"]')
+    setFocusKey(first?.dataset.treeKey ?? null)
+    // Re-checked when the rows themselves change; the query is the condition,
+    // so there is nothing else to depend on.
+  }, [focusKey, activeId, notes, folders, expanded, rootSort])
+
+  const activeKey = activeId ? `n:${activeId}` : null
+  const tabbableKey = focusKey ?? activeKey
+  const rowTabIndex = (key: string) => (key === tabbableKey ? 0 : -1)
 
   /**
    * The folder being named goes first among its siblings, whatever the sort:
@@ -472,14 +614,24 @@ export function Sidebar({
     },
   })
 
-  const noteButton = (note: Note, padLeft: number) => {
+  const noteButton = (note: Note, depth: number, parentKey: string | null) => {
     const shared = note.memberIds.length > 1 || note.access !== 'restricted'
     const title = note.title || t('app.untitled')
+    const key = `n:${note.id}`
     return (
       <div
         key={note.id}
         className="file-row"
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={note.id === activeId}
+        tabIndex={rowTabIndex(key)}
+        data-tree-key={key}
+        data-tree-kind="note"
+        data-tree-id={note.id}
+        data-tree-parent={parentKey ?? undefined}
         data-note-id={note.id}
+        onFocus={() => setFocusKey(key)}
         {...dragProps({ kind: 'note', id: note.id, folderId: note.folderId ?? null })}
         // Same menu as the ⋯: right-clicking the row is the shortcut.
         onContextMenu={(event) => {
@@ -489,12 +641,15 @@ export function Sidebar({
       >
         <button
           className={`file-item${note.id === activeId ? ' active' : ''}`}
+          // The row owns the tab stop and the keys; the button stays the mouse
+          // target and is reached from the row's own menu and shortcuts.
+          tabIndex={-1}
           onClick={() => onSelect(note.id)}
           aria-current={note.id === activeId ? 'true' : undefined}
           // The row is the panel's width now, so a long name truncates: the
           // tooltip is what keeps the whole name reachable.
           title={title}
-          style={{ paddingLeft: padLeft }}
+          style={{ paddingLeft: rowIndent(depth) }}
         >
           <span className="file-name">
             {shared && <Link2 size={10} style={{ marginRight: 4, opacity: 0.55, verticalAlign: 'middle' }} />}
@@ -506,6 +661,7 @@ export function Sidebar({
         </button>
         <button
           className="icon-btn icon-btn--sm"
+          tabIndex={-1}
           aria-label={t('sidebar.noteActions', { title })}
           title={t('sidebar.noteActions', { title })}
           aria-haspopup="menu"
@@ -592,7 +748,13 @@ export function Sidebar({
       )}
 
       <div className="file-list">
-        <div className="file-tree">
+        <div
+          className="file-tree"
+          role="tree"
+          aria-label={t('sidebar.label')}
+          ref={treeRef}
+          onKeyDown={onTreeKeyDown}
+        >
           {loading && <p className="hint" style={{ padding: '10px 8px' }}>{t('sidebar.loading')}</p>}
 
           {!loading && notes.length === 0 && folders.length === 0 && (
@@ -640,10 +802,19 @@ export function Sidebar({
               }
 
               return (
-                <div key={folder.id}>
+                <div key={folder.id} role="none">
                   <div
                     className={`folder-row${isTarget ? ' folder-row--target' : ''}${dropTarget === folder.id ? ' folder-row--drop' : ''}`}
+                    role="treeitem"
+                    aria-level={node.depth + 1}
+                    aria-expanded={isOpenFolder}
+                    tabIndex={rowTabIndex(`f:${folder.id}`)}
+                    data-tree-key={`f:${folder.id}`}
+                    data-tree-kind="folder"
+                    data-tree-id={folder.id}
+                    data-tree-parent={folder.parentId ? `f:${folder.parentId}` : undefined}
                     data-folder-id={folder.id}
+                    onFocus={() => setFocusKey(`f:${folder.id}`)}
                     {...dragProps({ kind: 'folder', id: folder.id })}
                     {...dropProps(folder.id)}
                     onContextMenu={(event) => {
@@ -653,6 +824,7 @@ export function Sidebar({
                   >
                     <button
                       className="folder-toggle"
+                      tabIndex={-1}
                       onClick={() => onToggleFolder(folder.id)}
                       aria-expanded={isOpenFolder}
                       /* The count is visible text, so it has to be in the name
@@ -668,18 +840,32 @@ export function Sidebar({
                         {name}
                       </span>
                       {shared && <Link2 size={10} style={{ opacity: 0.55, flexShrink: 0 }} />}
+                      {/* The separator is a text node, not a CSS gap: axe compares
+                          the row's *visible text* with its accessible name, and
+                          "Project 19" against "Project 1 9" is the mismatch
+                          Lighthouse reported. A whitespace-only node in a flex
+                          row paints nothing and puts the space back. */}
                       {folder.tags.length > 0 && (
-                        <span className="folder-tag" title={folder.tags.map((t) => `#${t}`).join(' ')}>
-                          #{folder.tags[0]}
-                          {folder.tags.length > 1 ? `+${folder.tags.length - 1}` : ''}
-                        </span>
+                        <>
+                          {' '}
+                          <span className="folder-tag" title={folder.tags.map((t) => `#${t}`).join(' ')}>
+                            #{folder.tags[0]}
+                            {folder.tags.length > 1 ? `+${folder.tags.length - 1}` : ''}
+                          </span>
+                        </>
                       )}
                       {/* The count is only useful while the children are hidden; when the
                           folder is open it repeats what you can already see. */}
-                      {!isOpenFolder && <span className="folder-count">{children.length}</span>}
+                      {!isOpenFolder && (
+                        <>
+                          {' '}
+                          <span className="folder-count">{children.length}</span>
+                        </>
+                      )}
                     </button>
                     <button
                       className="icon-btn icon-btn--sm"
+                      tabIndex={-1}
                       aria-label={t('sidebar.folderActions', { name: folder.name })}
                       aria-haspopup="menu"
                       onClick={(e) => onFolderMenu(folder, menuPos(e.currentTarget))}
@@ -691,6 +877,7 @@ export function Sidebar({
                   {isOpenFolder && (
                     <div
                       className="tree-notes"
+                      role="group"
                       style={
                         {
                           paddingLeft: TREE_CONTAINER_PAD,
@@ -704,7 +891,9 @@ export function Sidebar({
                       {pinFirst(sortTree(node.children), (child) => child.folder.id).map((child) =>
                         renderNode(child)
                       )}
-                      {children.map((note) => noteButton(note, rowIndent(node.depth + 1)))}
+                      {children.map((note) =>
+                        noteButton(note, node.depth + 1, `f:${folder.id}`)
+                      )}
                     </div>
                   )}
                 </div>
@@ -712,7 +901,7 @@ export function Sidebar({
             }
 
             return rootRows.map((row) =>
-              row.kind === 'folder' ? renderNode(row.node) : noteButton(row.note, rowIndent(0))
+              row.kind === 'folder' ? renderNode(row.node) : noteButton(row.note, 0, null)
             )
           })()}
         </div>
