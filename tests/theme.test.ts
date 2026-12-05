@@ -29,6 +29,7 @@ import {
   type Seeds,
   type ThemeState,
 } from '../src/lib/theme'
+import * as theme from '../src/lib/theme'
 
 const APPEARANCES: Appearance[] = ['light', 'dark']
 
@@ -415,3 +416,40 @@ describe('the pre-JS fallback', () => {
     }
   })
 })
+
+describe('mixFromPreset', () => {
+  it('borrows one seed and keeps the other', () => {
+    const base = theme.presetState('nordico')
+    const mixed = theme.mixFromPreset(base, 'accent', 'consola')
+    expect(mixed.seeds).toEqual({ canvas: base.seeds.canvas, accent: theme.findPreset('consola').seeds.accent })
+    expect(mixed.presetId).toBe('nordico')
+    expect(mixed.edited).toBe(true)
+  })
+
+  it('adopts the background design\'s name and appearance', () => {
+    const base = { ...theme.presetState('nordico'), appearance: 'light' as const }
+    const mixed = theme.mixFromPreset(base, 'canvas', 'pizarra')
+    expect(mixed.presetId).toBe('pizarra')
+    expect(mixed.appearance).toBe('dark')
+    expect(mixed.seeds.accent).toBe(base.seeds.accent)
+  })
+
+  it('keeps the borrowed accent readable on the new surface', () => {
+    // Consola's accent is a bright green written for black; on Miel's light
+    // canvas the derived ink has to come down to text contrast.
+    const seeds = { canvas: theme.findPreset('miel').seeds.canvas, accent: theme.findPreset('consola').seeds.accent }
+    const palette = theme.derivePalette(seeds, 'light')
+    expect(theme.contrastRatio(palette.accentInk, palette.page)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('ignores an unknown design', () => {
+    const base = theme.presetState('nordico')
+    expect(theme.mixFromPreset(base, 'canvas', 'nope')).toBe(base)
+  })
+
+  it('names the preset two seeds are, and none for a mix', () => {
+    expect(theme.matchingPreset(theme.findPreset('lino').seeds)?.id).toBe('lino')
+    expect(theme.matchingPreset({ canvas: '#e9e1d2', accent: '#4ade80' })).toBeNull()
+  })
+})
+

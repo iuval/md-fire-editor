@@ -2,6 +2,7 @@ import { useT, type MessageKey } from '../i18n/index.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { ColorField } from './ColorField'
 import { SeedSquares } from './SeedSquares'
+import { SeedMixer } from './SeedMixer'
 import {
   PRESETS,
   clearOverrides,
@@ -15,8 +16,11 @@ import {
   TYPEFACE_STACKS,
   setTokenOverride,
   designAppearance,
+  matchingPreset,
+  mixFromPreset,
   updateSeed,
   useTheme,
+  type SeedRole,
   type ThemeToken,
   type TypefaceId,
   type TypefaceRole,
@@ -106,6 +110,10 @@ export function ThemePanel() {
   const seeds = state.seeds
 
   const choose = (presetId: string) => setThemeState(selectPreset(state, presetId))
+  const mix = (role: SeedRole, presetId: string) => setThemeState(mixFromPreset(state, role, presetId))
+  // A card is pressed only when the colours on screen are that design's: after
+  // a mix, the design the surface came from is no longer what you are looking at.
+  const current = matchingPreset(seeds)
 
   const [tab, setTab] = useState<TabId>('colors')
 
@@ -177,7 +185,7 @@ export function ThemePanel() {
                         key={preset.id}
                         type="button"
                         className="theme-card"
-                        aria-pressed={preset.id === state.presetId}
+                        aria-pressed={preset.id === current?.id}
                         onClick={() => choose(preset.id)}
                       >
                         <SeedSquares
@@ -192,6 +200,8 @@ export function ThemePanel() {
               ))}
             </div>
           </div>
+
+          <SeedMixer seeds={seeds} onPick={mix} />
 
           {/* Folded by default: picking a ready-made theme is the common path,
               and every token is still one click away. */}

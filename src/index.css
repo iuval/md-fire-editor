@@ -4454,9 +4454,9 @@ body.tree-dragging .root-drop {
    28px name), which made the Appearance tab 36 tab stops for 12 designs and put
    the clickable area in the smallest part of the card. The two squares are now
    a picture of the design — the same two colours, still offset, still ringed
-   where they overlap — and seeding one colour *without* adopting the whole
-   design lives in Advanced, where the background and accent fields already do
-   exactly that. 12 tab stops, one target each, no capability lost.
+   where they overlap — and taking one colour *without* adopting the whole
+   design is the Mix rows below the grid, two radio groups of one tab stop
+   each. 14 tab stops, one target each, no capability lost.
 
    It is a frame row, not a tile (DESIGN §4): swatch, name, 40px. As a 301×109
    tile with the picture centred over the name, twelve of them overflowed the
@@ -4536,6 +4536,88 @@ body.tree-dragging .root-drop {
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 500;
+}
+
+/* Mix: one row per seed, the twelve designs' colours in the grid's order.
+   A swatch is a 24px chip in a 32px target (44 on touch, DESIGN §4); the ring
+   marks the one in use, in ink rather than accent, because the swatches *are*
+   accent colours and an accent ring would vanish against half of them. */
+.theme-mix-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
+
+.theme-mix-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-mix-label {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.theme-mix-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.theme-mix-swatch {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+/* The light designs end here: the same split as the two columns above. */
+.theme-mix-swatch--first-dark {
+  margin-left: 12px;
+}
+
+.theme-mix-swatch:hover {
+  background: light-dark(var(--color-bg-3), var(--color-bg-3-dark));
+}
+
+.theme-mix-swatch:focus-visible {
+  outline: 2px solid light-dark(var(--color-accent), var(--color-accent-dark));
+  outline-offset: 2px;
+}
+
+.theme-mix-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
+}
+
+.theme-mix-swatch[aria-checked='true'] .theme-mix-chip {
+  box-shadow:
+    0 0 0 2px light-dark(var(--color-bg), var(--color-bg-2-dark)),
+    0 0 0 4px light-dark(var(--color-text), var(--color-text-dark));
+}
+
+/* On a phone the 44px targets do not fit twelve to a line: six light, then
+   six dark, so the wrap falls on the same split the gap marks on desktop. */
+.settings.is-mobile .theme-mix-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+}
+
+.settings.is-mobile .theme-mix-swatch {
+  width: 44px;
+  height: 44px;
+}
+
+.settings.is-mobile .theme-mix-swatch--first-dark {
+  margin-left: 0;
 }
 
 .theme-advanced {

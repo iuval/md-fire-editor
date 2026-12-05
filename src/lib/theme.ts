@@ -557,6 +557,48 @@ export function selectPreset(_state: ThemeState, presetId: string): ThemeState {
   return { ...chosen, appearance: designAppearance(chosen.seeds) }
 }
 
+/** One of the two colours a design is made of. */
+export type SeedRole = keyof Seeds
+
+/** The preset these exact two colours are, if any. Overrides do not count. */
+export function matchingPreset(seeds: Seeds): ThemePreset | null {
+  const canvas = normalizeHex(seeds.canvas)
+  const accent = normalizeHex(seeds.accent)
+  return (
+    PRESETS.find(
+      (entry) => normalizeHex(entry.seeds.canvas) === canvas && normalizeHex(entry.seeds.accent) === accent,
+    ) ?? null
+  )
+}
+
+/**
+ * Takes one colour from a ready-made design and keeps the other: Honey's
+ * surface with Tobacco's ink. Everything else is still derived from the pair,
+ * so text, borders and the accent's ink are solved against the new surface —
+ * a dark design's bright accent on a light canvas comes out readable.
+ *
+ * Taking a background adopts that design's name (so "Reset" returns to the
+ * surface on screen) and its appearance, the way picking its card does: a dark
+ * surface painted under a forced light appearance would only ever show as its
+ * mirror. Taking an accent changes neither. Colour tweaks are kept.
+ */
+export function mixFromPreset(state: ThemeState, role: SeedRole, presetId: string): ThemeState {
+  const source = PRESETS.find((entry) => entry.id === presetId)
+  if (!source) return state
+  const seeds: Seeds = { ...state.seeds, [role]: source.seeds[role] }
+  const exact = matchingPreset(seeds)
+  if (role === 'accent') {
+    return { ...state, seeds, edited: !exact || Object.keys(state.overrides).length > 0 }
+  }
+  return {
+    ...state,
+    presetId: source.id,
+    seeds,
+    appearance: designAppearance(seeds),
+    edited: exact?.id !== source.id || Object.keys(state.overrides).length > 0,
+  }
+}
+
 /* ----------------------------------------------------------------- painting */
 
 const CSS_NAMES: Record<ThemeToken, string> = {

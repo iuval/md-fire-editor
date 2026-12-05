@@ -7,8 +7,8 @@
  * This is a picture, not a pair of controls. It used to be two buttons (pick
  * this canvas, pick this accent), which cost three tab stops per design and put
  * the real target in the smallest part of the card. The card around it is now
- * the button; mixing one design's surface with another's ink is still possible
- * in Advanced, where the background and accent fields do exactly that.
+ * the button; mixing one design's surface with another's ink is SeedMixer's
+ * job, two radio rows under the grid.
  */
 interface SeedSquaresProps {
   canvas: string

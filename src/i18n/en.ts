@@ -649,6 +649,8 @@ export const en = {
     typefaceOldStyle: 'Old style',
     typefaceHybrid: 'Hybrid',
     typefaceMono: 'Mono',
+    mix: 'Mix',
+    mixHint: 'Take the background from one theme and the accent from another.',
     advanced: 'Advanced',
     advancedHint:
       'Anything you leave alone is recalculated so text, borders and warnings stay readable. The other appearance comes from the same design.',

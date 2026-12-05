@@ -15,6 +15,7 @@ import {
   presetState,
   resolvePalette,
   setThemeState,
+  loadThemeState as reload,
 } from '../src/lib/theme'
 
 let roots: Root[] = []
@@ -336,5 +337,77 @@ describe('theme dialog', () => {
     expect(advanced, 'advanced section').not.toBeNull()
     expect(advanced?.open, 'collapsed by default').toBe(false)
     expect(advanced?.querySelector('summary')?.textContent?.trim()).toBe('Advanced')
+  })
+})
+
+describe('mixing two designs', () => {
+  const byId = (id: string) => PRESETS.find((preset) => preset.id === id)!
+  function row(label: string): HTMLButtonElement[] {
+    const group = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (el) => document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent === label,
+    )
+    if (!group) throw new Error(`no row "${label}"`)
+    return [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+  }
+  const swatch = (label: string, presetId: string) =>
+    row(label).find((el) => el.getAttribute('aria-label') === t(byId(presetId).nameKey))!
+
+  it('offers every design\'s background and accent, one tab stop per row', () => {
+    mount(<ThemePanel />)
+    for (const label of [t('themeDialog.background'), t('themeDialog.accent')]) {
+      const swatches = row(label)
+      expect(swatches).toHaveLength(PRESETS.length)
+      expect(swatches.filter((el) => el.tabIndex === 0)).toHaveLength(1)
+      expect(swatches.filter((el) => el.getAttribute('aria-checked') === 'true')).toHaveLength(1)
+    }
+    // The default design is what is checked in both rows.
+    expect(swatch(t('themeDialog.background'), DEFAULT_PRESET_ID).getAttribute('aria-checked')).toBe('true')
+    expect(swatch(t('themeDialog.accent'), DEFAULT_PRESET_ID).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it("paints one design's background with another's accent", () => {
+    mount(<ThemePanel />)
+    act(() => swatch(t('themeDialog.background'), 'miel').click())
+    act(() => swatch(t('themeDialog.accent'), 'consola').click())
+
+    const seeds = { canvas: byId('miel').seeds.canvas, accent: byId('consola').seeds.accent }
+    const expected = resolvePalette({ ...presetState('miel'), seeds }, 'light')
+    expect(cssVar('--color-bg')).toBe(expected.bg)
+    expect(cssVar('--color-accent')).toBe(expected.accent)
+    // Neither card describes what is on screen any more.
+    expect(cards().every((card) => card.getAttribute('aria-pressed') === 'false')).toBe(true)
+    // And the mix survives a reload.
+    expect(reload().seeds).toEqual(seeds)
+  })
+
+  it('takes the appearance of the background it borrows', () => {
+    mount(<ThemePanel />)
+    act(() => swatch(t('themeDialog.background'), 'tinta').click())
+    const state = reload()
+    expect(state.appearance).toBe('dark')
+    expect(state.seeds.accent).toBe(findPreset(DEFAULT_PRESET_ID).seeds.accent)
+    expect(cssVar('--color-bg')).toBe(resolvePalette(state, 'dark').bg)
+  })
+
+  it('moves and picks with the arrow keys, like any radio group', () => {
+    mount(<ThemePanel />)
+    const accents = row(t('themeDialog.accent'))
+    const start = accents.findIndex((el) => el.tabIndex === 0)
+    act(() => {
+      accents[start].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    const next = row(t('themeDialog.accent'))[start + 1]
+    expect(next.getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('presses the card again once both colours are one design', () => {
+    mount(<ThemePanel />)
+    act(() => swatch(t('themeDialog.accent'), 'lino').click())
+    act(() => swatch(t('themeDialog.background'), 'lino').click())
+    const pressed = cards().filter((card) => card.getAttribute('aria-pressed') === 'true')
+    expect(pressed.map((card) => card.querySelector('.theme-card-name')?.textContent)).toEqual([
+      t(byId('lino').nameKey),
+    ])
   })
 })
