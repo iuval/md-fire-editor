@@ -2,9 +2,13 @@ import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import {
   browserLocalPersistence,
-  getAuth,
-  setPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
   signInWithPopup,
+  type Auth,
+  type PopupRedirectResolver,
   GoogleAuthProvider,
   signOut,
   type User,
@@ -18,8 +22,46 @@ import firebaseConfig from './firebaseConfig'
 import { scheduleAppCheck } from './lib/appCheckSchedule.ts'
 import { t } from './i18n/index.ts'
 
+/**
+ * Firebase's browser popup resolver, minus the startup load.
+ *
+ * Auth reads `_shouldInitProactively` and, when it is true (every mobile
+ * browser, and Safari), awaits `_initialize` before it reports the session.
+ * Turning it off takes the iframe off the first frame; `warmSignIn` calls
+ * `_initialize` on this same instance once the shell has painted, so the popup
+ * still opens straight from the tap (Safari blocks one opened after an await).
+ *
+ * Both names are Firebase internals. If an upgrade renames them the failure is
+ * safe either way — the getter is ignored and startup is as slow as before, or
+ * the warm-up is a no-op and Safari's first tap reports `popup-blocked`, which
+ * the sign-in screen already explains — and `tests/auth-resolver.test.ts`
+ * fails so the upgrade is noticed.
+ */
+type ResolverInternals = { _initialize(auth: Auth): Promise<unknown> }
+let popupResolver: ResolverInternals | null = null
+
+/**
+ * Built on demand: outside a browser (tests, the Node build) Firebase exports an
+ * error object in place of the resolver class, and `class … extends` on it would
+ * throw at import time. `undefined` there means "let Auth pick its default".
+ */
+function deferredPopupResolver(): PopupRedirectResolver | undefined {
+  const Base = browserPopupRedirectResolver as unknown
+  if (typeof Base !== 'function') return undefined
+  class DeferredPopupResolver extends (Base as new () => ResolverInternals) {
+    constructor() {
+      super()
+      popupResolver = this
+    }
+    get _shouldInitProactively(): boolean {
+      return false
+    }
+  }
+  return DeferredPopupResolver as unknown as PopupRedirectResolver
+}
+
 let app: FirebaseApp | null = null
-let authInstance: ReturnType<typeof getAuth> | null = null
+let authInstance: Auth | null = null
 let dbInstance: ReturnType<typeof initializeFirestore> | null = null
 
 try {
@@ -73,8 +115,23 @@ try {
       })
     }
 
-    authInstance = getAuth(app)
-    void setPersistence(authInstance, browserLocalPersistence)
+    // `initializeAuth` rather than `getAuth`, because of what `getAuth` does with
+    // the popup/redirect resolver: given one at init, Auth *awaits* its iframe
+    // (apis.google.com → gapi_iframes → /__/auth/iframe.js, ~130 kB) before it
+    // reports the session on every mobile browser and on Safari — and the shell
+    // paints nothing but "Loading…" until the session is known. That put a
+    // sign-in iframe on the critical path of every phone's first frame, for a
+    // control most visits never touch. `DeferredPopupResolver` is the same
+    // resolver with the early load turned off; `warmSignIn` loads it after the
+    // paint instead.
+    //
+    // localStorage first: the old `setPersistence(browserLocalPersistence)`
+    // kept sessions there, and the persistence manager finds an existing user in
+    // any listed store and moves it to the first one, so nobody is signed out.
+    authInstance = initializeAuth(app, {
+      persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence],
+      popupRedirectResolver: deferredPopupResolver(),
+    })
 
     dbInstance = initializeFirestore(app, {
       // The SDK's default LRU threshold is 40 MB of serialised documents, and an
@@ -155,6 +212,20 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     const { failure, message } = classifySignInError(e)
     return { user: null, failure, message }
   }
+}
+
+let signInWarmed = false
+
+/**
+ * Loads the popup resolver's iframe ahead of the click, once nobody is signed
+ * in. See `DeferredPopupResolver` for why this is not done at startup.
+ */
+export function warmSignIn(): void {
+  if (!auth || signInWarmed) return
+  signInWarmed = true
+  const resolver = popupResolver
+  if (!resolver || typeof resolver._initialize !== 'function') return
+  void resolver._initialize(auth).catch(() => undefined)
 }
 
 export async function signOutUser(): Promise<void> {

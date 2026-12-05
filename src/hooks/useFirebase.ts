@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { auth, isFirebaseReady, signInWithGoogle, signOutUser } from '../firebase'
+import { auth, isFirebaseReady, signInWithGoogle, signOutUser, warmSignIn } from '../firebase'
 import {
   createFolder,
   createNote,
@@ -46,6 +46,21 @@ export function useAuth() {
     )
     return unsub
   }, [])
+
+  // Nobody signed in: the next tap may be "Sign in with Google", and Safari only
+  // opens that popup if the resolver is already loaded. Warm it once the shell
+  // has painted and the main thread is free, not on the first frame.
+  useEffect(() => {
+    if (loading || user) return
+    const idle = typeof requestIdleCallback === 'function'
+    const handle = idle
+      ? requestIdleCallback(() => warmSignIn(), { timeout: 3000 })
+      : setTimeout(() => warmSignIn(), 1500)
+    return () => {
+      if (idle) cancelIdleCallback(handle as number)
+      else clearTimeout(handle as ReturnType<typeof setTimeout>)
+    }
+  }, [loading, user])
 
   // Publish (or refresh) this user's directory entry so others can add them by
   // email. It is two writes nobody on this screen reads, so it waits until the
