@@ -109,32 +109,32 @@
 @property --color-accent {
   syntax: '<color>';
   inherits: true;
-  initial-value: #6f5ce0;
+  initial-value: #4c6a92;
 }
 @property --color-accent-dark {
   syntax: '<color>';
   inherits: true;
-  initial-value: #8b7cf8;
+  initial-value: #6888b1;
 }
 @property --color-accent-ink {
   syntax: '<color>';
   inherits: true;
-  initial-value: #4a37c4;
+  initial-value: #4a678f;
 }
 @property --color-accent-ink-dark {
   syntax: '<color>';
   inherits: true;
-  initial-value: #c3b9ff;
+  initial-value: #6b8bb4;
 }
 @property --color-accent-solid {
   syntax: '<color>';
   inherits: true;
-  initial-value: #6f5ce0;
+  initial-value: #4c6a92;
 }
 @property --color-accent-solid-dark {
   syntax: '<color>';
   inherits: true;
-  initial-value: #5b48d6;
+  initial-value: #4c6a92;
 }
 @property --color-danger {
   syntax: '<color>';
@@ -227,16 +227,20 @@ html[data-theme-fade] {
   --color-muted-dark: #a8a8a8;
   --color-border: #e3e3e6;
   --color-border-dark: #3a3a3a;
-  --color-accent: #6f5ce0;
-  --color-accent-dark: #8b7cf8;
+  --color-accent: #4c6a92;
+  --color-accent-dark: #6888b1;
   /* Accent used as *text* (tags, pills). The raw accent is 3.9:1 on its own
      tint; this is the same hue, dark enough to read. */
-  --color-accent-ink: #4a37c4;
-  --color-accent-ink-dark: #c3b9ff;
+  --color-accent-ink: #4a678f;
+  --color-accent-ink-dark: #6b8bb4;
   /* Filled surfaces carry white text, so they need their own value: the bright
-     dark-mode accent (#8b7cf8) is only 3.3:1 against white. */
-  --color-accent-solid: #6f5ce0;
-  --color-accent-solid-dark: #5b48d6;
+     dark-mode accent is too light to carry it.
+
+     These are the pre-JS fallbacks, so they are the shipped design's own values
+     (`nordico`, as `resolvePalette` derives them), not a stock violet: the first
+     frame before hydration should already be the real editor. */
+  --color-accent-solid: #4c6a92;
+  --color-accent-solid-dark: #4c6a92;
   /* Semantic colors. Before this they were hard-coded hex in four components,
      so dark mode could not tune them and "Borrar nota" sat at 3.8:1. */
   --color-danger: #b3271f;
@@ -556,16 +560,20 @@ button {
 }
 
 .file-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  /* Same 6px as the folder row's chevron gap, so the name lands on one column. */
+  gap: 6px;
   flex: 1;
   min-width: 0;
+  /* DESIGN §4: frame rows are 32px. Padding alone gave 30px against the folder
+     row's 32px, so the tree stepped by 2px every time a folder came up. */
+  min-height: 32px;
   text-align: left;
   border: none;
   background: none;
   border-radius: var(--radius-control);
-  /* Single line now that the date/preview subtitle is gone: 7px keeps the row
-     the same 32px as a folder row. */
-  padding: 6px 8px;
+  padding: 0 8px;
   cursor: pointer;
   color: light-dark(var(--color-text), var(--color-text-dark));
 }
@@ -582,8 +590,22 @@ button {
   background: light-dark(color-mix(in oklab, var(--color-accent) 7%, transparent), color-mix(in oklab, var(--color-accent-dark) 13%, transparent));
 }
 
+/* The chevron's column on a note row: empty for a plain note, the canvas or
+   shared glyph otherwise. It is what keeps a note's name under its sibling
+   folder's name instead of 18px to the left of it. */
+.file-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 12px;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
+
 .file-name {
   display: block;
+  flex: 1;
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.35;
   overflow: hidden;
@@ -655,7 +677,7 @@ button {
   gap: 4px;
   width: max-content;
   max-width: calc(var(--sidebar-w, 240px) - 30px);
-  padding: 8px 6px 8px 10px;
+  padding: 8px 6px 8px 12px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   border-radius: var(--radius-control);
   background: light-dark(var(--color-bg), var(--color-bg-dark));
@@ -673,7 +695,7 @@ button {
   z-index: 40;
   width: max-content;
   max-width: calc(var(--sidebar-w, 240px) - 30px);
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   border-radius: var(--radius-control);
   background: light-dark(var(--color-bg), var(--color-bg-dark));
@@ -1138,7 +1160,7 @@ body.tab-dragging .pane-drop {
 .tab-label {
   min-width: 0;
   height: 100%;
-  padding: 0 6px 0 10px;
+  padding: 0 6px 0 12px;
   border: none;
   background: none;
   font-size: 12.5px;
@@ -1543,7 +1565,7 @@ body.tab-dragging .pane-drop {
 }
 
 .menu-head {
-  padding: 6px 10px 8px;
+  padding: 6px 12px 8px;
   margin-bottom: 4px;
   border-bottom: 1px solid light-dark(var(--color-border), var(--color-border-dark));
 }
@@ -1688,7 +1710,7 @@ body.tab-dragging .pane-drop {
 }
 
 .menu-empty {
-  padding: 12px 10px;
+  padding: 12px 12px;
   font-size: 12.5px;
   color: light-dark(var(--color-muted), var(--color-muted-dark));
 }
@@ -1713,7 +1735,7 @@ body.tab-dragging .pane-drop {
   left: 50%;
   transform: translateX(-50%);
   width: min(320px, calc(100vw - 32px));
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   border-radius: 7px;
   background: light-dark(var(--color-bg), var(--color-bg-2-dark));
@@ -1788,9 +1810,9 @@ body.tab-dragging .pane-drop {
 .sort-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: none;
@@ -1849,7 +1871,7 @@ body.tab-dragging .pane-drop {
   gap: 8px;
   align-items: flex-start;
   text-align: left;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: none;
@@ -2050,7 +2072,7 @@ body.tab-dragging .pane-drop {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
   padding: 24px;
   font-size: 13.5px;
   color: light-dark(var(--color-muted), var(--color-muted-dark));
@@ -2059,7 +2081,7 @@ body.tab-dragging .pane-drop {
 .readonly-note {
   font-size: 11.5px;
   color: light-dark(var(--color-muted), var(--color-muted-dark));
-  padding: 0 0 10px;
+  padding: 0 0 12px;
 }
 
 /* ---------- misc ---------- */
@@ -2224,7 +2246,7 @@ body.tree-dragging {
   align-items: center;
   gap: 6px;
   margin: 0 8px 6px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 1px dashed light-dark(var(--color-border), var(--color-border-dark));
   border-radius: var(--radius-control);
   font-size: 11.5px;
@@ -2516,7 +2538,7 @@ body.tree-dragging .root-drop {
 .share-hint-box {
   font-size: 11.5px;
   line-height: 1.5;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 4px;
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
   color: light-dark(var(--color-muted), var(--color-muted-dark));
@@ -2633,7 +2655,7 @@ body.tree-dragging .root-drop {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -2743,7 +2765,7 @@ body.tree-dragging .root-drop {
 .usage-alert {
   flex: none;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-warning), var(--color-warning-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -2811,7 +2833,7 @@ body.tree-dragging .root-drop {
 
 .usage-tab {
   position: relative;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: none;
   border-radius: 7px 7px 0 0;
   background: none;
@@ -2909,7 +2931,7 @@ body.tree-dragging .root-drop {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px;
+  padding: 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -3089,7 +3111,7 @@ body.tree-dragging .root-drop {
   flex: 1 1 140px;
   gap: 4px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -3159,7 +3181,7 @@ body.tree-dragging .root-drop {
 .balance-meta {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 2px 10px;
+  gap: 2px 12px;
   font-size: 11.5px;
 }
 
@@ -3233,8 +3255,8 @@ body.tree-dragging .root-drop {
 .settings-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px;
+  gap: 12px;
+  padding: 12px;
   border-radius: 7px;
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -3477,7 +3499,7 @@ body.tree-dragging .root-drop {
      the window: 10px of air instead of a 44px strip plus 24px of padding. The
      title is pushed down just enough to clear the floating button. */
   .doc {
-    padding: 10px 16px 40vh;
+    padding: 12px 16px 40vh;
   }
 
   /* The button is 44px at `top: 8px`, so it ends at 52. What sits first in the
@@ -3486,7 +3508,7 @@ body.tree-dragging .root-drop {
      breadcrumb always exists and put the title under the button for a note at
      the root of the workspace, where there is no breadcrumb at all. */
   .doc--text .doc-header > :first-child {
-    margin-top: calc(var(--float-btn, 44px) + var(--float-inset, 8px) - 10px);
+    margin-top: calc(var(--float-btn, 44px) + var(--float-inset, 8px) - 12px);
   }
 
   .doc--text .doc-header > .doc-crumbs:first-child {
@@ -3551,7 +3573,7 @@ body.tree-dragging .root-drop {
 
   .file-item {
     /* Title-only rows still owe touch users a 44px target. */
-    padding: 12px 8px;
+    min-height: 44px;
   }
 
   .folder-toggle,
@@ -3643,7 +3665,7 @@ body.tree-dragging .root-drop {
     position: fixed;
     z-index: 40;
     left: 50%;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: calc(12px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     width: min(360px, calc(100vw - 24px));
     display: flex;
@@ -3809,7 +3831,7 @@ body.tree-dragging .root-drop {
      rather than a magic 76 — a second button row would otherwise silently
      start covering the last line. */
   .scroll {
-    padding-bottom: calc(var(--mobile-bar-h, 54px) + 10px + 16px);
+    padding-bottom: calc(var(--mobile-bar-h, 54px) + 12px + 16px);
   }
 
   /* A centered 440px dialog on a 390px phone is a squeezed card; from the
@@ -3836,15 +3858,20 @@ body.tree-dragging .root-drop {
 .settings {
   position: fixed;
   z-index: 60;
-  top: 50%;
+  /* Hung from the top, not centred: a section is as tall as what it holds, so
+     the dialog's height changes with the tab, and a centred dialog would move
+     its nav (the thing under the pointer) every time. Anchored here, only the
+     bottom edge moves. The fixed 660px it replaced left Account with 413px of
+     empty panel under a sign-out button. */
+  top: max(24px, calc((100svh - 660px) / 2));
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   width: min(860px, calc(100vw - 48px));
-  /* One height for every section: switching tabs must not resize the dialog
-     under the pointer. Each section scrolls inside it instead. */
-  height: min(88svh, 660px);
+  /* Never shorter than its own nav: six rows and the version line. */
+  min-height: min(320px, 88svh);
+  max-height: min(88svh, 660px);
   overflow: hidden;
   border-radius: var(--radius-panel);
   background: light-dark(var(--color-bg), var(--color-bg-2-dark));
@@ -3856,7 +3883,7 @@ body.tree-dragging .root-drop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex: none;
   padding: 12px 12px 12px 16px;
   border-bottom: 1px solid light-dark(var(--color-border), var(--color-border-dark));
@@ -3885,7 +3912,7 @@ body.tree-dragging .root-drop {
   flex-direction: column;
   flex: none;
   width: 216px;
-  padding: 10px;
+  padding: 12px;
   overflow-y: auto;
   border-right: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: light-dark(var(--color-bg-2), var(--color-bg-3-dark));
@@ -3962,13 +3989,13 @@ body.tree-dragging .root-drop {
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .settings-account {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -4072,6 +4099,7 @@ body.tree-dragging .root-drop {
   transform: none;
   width: 100%;
   height: 100svh;
+  min-height: 0;
   /* The safe area is padding, not extra height, so nothing hides behind the
      home indicator. */
   max-height: 100svh;
@@ -4086,14 +4114,14 @@ body.tree-dragging .root-drop {
 }
 
 .settings.is-mobile .settings-title {
-  padding-left: 10px;
+  padding-left: 12px;
   font-size: 15px;
 }
 
 .settings.is-mobile .settings-content {
   --settings-pad: 16px;
   --settings-pad-top: 8px;
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
 /* The list owns the padding: its rows run edge to edge, and the last one
@@ -4113,7 +4141,7 @@ body.tree-dragging .root-drop {
   align-items: center;
   gap: 2px;
   min-height: 44px;
-  padding: 0 10px 0 2px;
+  padding: 0 12px 0 2px;
   border: none;
   background: none;
   color: light-dark(var(--color-accent), var(--color-accent-dark));
@@ -4146,7 +4174,7 @@ body.tree-dragging .root-drop {
   gap: 12px;
   width: 100%;
   min-height: 54px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   border: none;
   border-top: 1px solid light-dark(var(--color-border), var(--color-border-dark));
   background: none;
@@ -4227,7 +4255,7 @@ body.tree-dragging .root-drop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   margin: calc(-1 * var(--settings-pad-top, 0px)) calc(-1 * var(--settings-pad, 0px)) 0;
   padding: 12px var(--settings-pad, 0px);
   background: light-dark(var(--color-bg), var(--color-bg-2-dark));
@@ -4262,7 +4290,7 @@ body.tree-dragging .root-drop {
 }
 
 .theme-tab {
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: none;
   border-radius: 4px;
   background: none;
@@ -4403,11 +4431,11 @@ body.tree-dragging .root-drop {
 .theme-column {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
   min-width: 0;
 }
 
-/* One card, one button: the whole 299×118 cell picks the design.
+/* One card, one button: the whole row picks the design.
 
    It used to be three controls (a 48px canvas square, a 48px accent square and a
    28px name), which made the Appearance tab 36 tab stops for 12 designs and put
@@ -4415,20 +4443,24 @@ body.tree-dragging .root-drop {
    a picture of the design — the same two colours, still offset, still ringed
    where they overlap — and seeding one colour *without* adopting the whole
    design lives in Advanced, where the background and accent fields already do
-   exactly that. 12 tab stops, one target each, no capability lost. */
+   exactly that. 12 tab stops, one target each, no capability lost.
+
+   It is a frame row, not a tile (DESIGN §4): swatch, name, 40px. As a 301×109
+   tile with the picture centred over the name, twelve of them overflowed the
+   panel by 236px, and the tab scrolled to show what is two colours and a word
+   each. */
 .theme-card {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 6px;
+  min-height: 40px;
+  padding: 4px 8px;
   border: none;
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-control);
   background: none;
   color: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -4457,8 +4489,8 @@ body.tree-dragging .root-drop {
    separates them where they overlap. */
 .theme-card-colors {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: 32px;
+  height: 32px;
   flex: none;
 }
 
@@ -4466,9 +4498,9 @@ body.tree-dragging .root-drop {
    these two, and everything else is derived from them. */
 .theme-card-square {
   position: absolute;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-panel);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-control);
   border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
 }
 
@@ -4478,20 +4510,19 @@ body.tree-dragging .root-drop {
 }
 
 .theme-card-square--accent {
-  top: 20px;
-  left: 20px;
+  top: 8px;
+  left: 8px;
   z-index: 1;
-  box-shadow: 0 0 0 3px light-dark(var(--color-bg), var(--color-bg-2-dark));
+  box-shadow: 0 0 0 2px light-dark(var(--color-bg), var(--color-bg-2-dark));
 }
 
 .theme-card-name {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12.5px;
-  font-weight: 600;
-  text-align: center;
+  font-weight: 500;
 }
 
 .theme-advanced {
@@ -4784,7 +4815,7 @@ body.tree-dragging .root-drop {
 
 /* Card markdown: rendered while idle, raw while editing (Obsidian's model). */
 .canvas-md {
-  padding: 10px 12px;
+  padding: 12px 12px;
   font-size: 15px;
   line-height: 1.5;
   overflow: hidden;
@@ -4832,7 +4863,7 @@ body.tree-dragging .root-drop {
 
 .canvas-md blockquote {
   margin: 0 0 6px;
-  padding-left: 10px;
+  padding-left: 12px;
   border-left: 2px solid var(--canvas-card-border);
   color: light-dark(var(--color-muted), var(--color-muted-dark));
 }
@@ -4847,7 +4878,7 @@ body.tree-dragging .root-drop {
 
 .canvas-md pre {
   margin: 0 0 6px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   overflow: auto;
   background: light-dark(var(--color-bg-2), var(--color-bg-2-dark));
   border-radius: 4px;
@@ -4885,7 +4916,7 @@ body.tree-dragging .root-drop {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: none;
   outline: none;
   resize: none;
@@ -4902,7 +4933,7 @@ body.tree-dragging .root-drop {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   overflow: hidden;
 }
 
@@ -5042,7 +5073,7 @@ body.tree-dragging .root-drop {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: none;
   border-radius: 4px;
   background: none;
@@ -5142,7 +5173,7 @@ body.tree-dragging .root-drop {
 
 .doc--canvas > .doc-header {
   flex: 0 0 auto;
-  padding: 10px clamp(12px, 3%, 28px) 4px;
+  padding: 12px clamp(12px, 3%, 24px) 4px;
   border-bottom: 1px solid light-dark(var(--color-border), var(--color-border-dark));
 }
 

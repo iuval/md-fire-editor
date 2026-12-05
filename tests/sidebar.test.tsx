@@ -453,6 +453,26 @@ describe('tree rows', () => {
     const design = items.find((i) => i.textContent?.includes('Diseño'))!
     expect(design.textContent?.trim()).toBe('Diseño de sincronización')
   })
+
+  it('starts every name at one depth on the same column', () => {
+    // A folder row is [chevron 12px][6px][name]; a note row has to spend the
+    // same 18px before its name, or a note inside a folder sits left of its
+    // parent's name (it was 26px against 51px). The note carries an empty
+    // chevron-wide slot, and the folder carries no second glyph.
+    const el = render()
+    for (const item of el.querySelectorAll<HTMLElement>('.file-item')) {
+      expect(item.firstElementChild?.classList.contains('file-mark')).toBe(true)
+    }
+    for (const toggle of el.querySelectorAll<HTMLElement>('.folder-toggle')) {
+      const beforeName: Element[] = []
+      for (const child of toggle.children) {
+        if (child.classList.contains('folder-name')) break
+        beforeName.push(child)
+      }
+      expect(beforeName).toHaveLength(1)
+      expect(beforeName[0].getAttribute('class')).toContain('chev')
+    }
+  })
 })
 
 describe('parent guides', () => {

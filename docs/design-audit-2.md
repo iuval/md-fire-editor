@@ -119,7 +119,9 @@ reads `Note 1, Note 11, Note 13 … Note 3, Note 31` — the sort is stable and 
 seed notes are written, not a decision the design makes. Recorded here so the next pass does not
 re-file it: grouping, recency bands and a numeric-aware sort are **out of scope** unless asked for.
 
-**A3 · Two titles, and on a phone they are the same size.** Inline title **29.6px/650** vs doc `h1`
+**A3 · Two titles, and on a phone they are the same size.** **Decided (2026-12-04): not a
+defect.** The inline title is the note's title; a `#` heading in the body is the writer's content,
+and the app does not second-guess it. Recorded in DESIGN §3 (`doc-title`). Original finding: Inline title **29.6px/650** vs doc `h1`
 **24.8px/650** at 1440 — a 4.8px difference, 50px apart. At 390 the inline title drops to **25.6px**,
 i.e. **0.8px** from the `h1`. In the seeded note they also carry the same string ("Note 48"), so the
 first viewport of a phone shows the title twice at the same size.
@@ -131,7 +133,12 @@ first viewport, but a desktop pane still shows 29.6px above a 24.8px content `h1
 
 ### High — the system is declared but not painted
 
-**A4 · The light appearance has no page/chrome step.** `--color-page` and `--color-bg` are the **same
+**A4 · The light appearance has no page/chrome step.** **Fixed (2026-12-04)** — the light page is
+now `PAGE_STEP` (0.03 L) whiter than the chrome; where the canvas has no room above it (white
+canvases, and every dark design mirrored to light) the chrome steps down instead. Page/bg is
+**1.08–1.10** across all 12 light palettes (was 1.00), hairline on page **1.45–1.52** (was 1.35);
+asserted per preset in `tests/theme.test.ts`. DESIGN §2 already said "whiter in light ones"; the
+code now agrees. Original finding: `--color-page` and `--color-bg` are the **same
 value** (`rgb(240,246,254)`, ratio **1.00**) in every light design, because `derivePalette` returns
 `page = canvas` when `appearance === 'light'` (`src/lib/theme.ts:324`). Dark keeps the step (page
 `rgb(11,15,20)` vs bg `rgb(22,26,32)`, ratio 1.10). On screen the step survives only because the
@@ -157,7 +164,12 @@ Correction to the finding as filed: **one tab per pane is this app's normal stat
 case — `selectNote` replaces the active tab rather than adding one (`src/AppTree.tsx:528`). So the
 band was permanent, and "wait until six tabs are open" was never going to happen.
 
-**A6 · Settings is the largest surface and the least composed.** Dialog **860×660**; on the Account
+**A6 · Settings is the largest surface and the least composed.** **Fixed (2026-12-04)** — the
+dialog is hung from the top and sized to its section (min 320px, the nav's own height; max 660px),
+so switching tabs moves only the bottom edge. Theme cards are 40px frame rows (swatch + name) instead
+of 301×109 tiles. Measured at 1280: Account 320px tall with 111px under its last control (was
+413px); Appearance 477px with **no scroll** (was 236px of overflow); Order 372, Agents 578, Usage at
+the 660 cap. Vault's 229px is the nav's own height, not an empty panel. Original finding: Dialog **860×660**; on the Account
 tab the last control ends **413px** above the bottom edge. The Appearance tab overflows: content
 **837px** inside a **601px** panel (**236px** of scroll), because each of the 12 theme cards is
 **301×109px** — 109px of card to convey two swatches and a name, at an 8px gap.
@@ -180,7 +192,10 @@ layout is unchanged). Re-audited: the Lighthouse **rule list** no longer contain
 nodes), and the sidebar screenshot is pixel-identical. The lesson stands: the pass-1 gate read the
 category score, which is weight-0 for this rule.
 
-**A8 · Spacing still has no ladder (P4b/A11, carried over).** Padding declarations: `6px ×23`,
+**A8 · Spacing still has no ladder (P4b/A11, carried over).** **Fixed (2026-12-04)** — ladder
+ratified as 1 (hairline) / 2 / 4 / 6 / 8 / 12 / 16 / 24 / 32 / 40 across padding, margin and gap; 41
+declarations moved (every `10px` to 12, `20px`/`28px` to 24); gated in `tests/design-scale.test.ts`.
+Original finding: Padding declarations: `6px ×23`,
 `2px ×19`, `8px ×16`, `4px ×12`, `10px ×11`, `12px ×8`, `24px ×4`, `16px ×4`, `1px ×3`, `40px ×2`,
 `32px ×2` — **11 distinct values**, with 2/4/6 doing nearly the same job.
 *Evidence:* declaration count from `src/index.css`. *Fix in **P2** (`normalize`).*
@@ -199,11 +214,28 @@ inside the settled decisions, not by re-opening them.
 (the Obsidian accent that D-restriction 4 forbids) while the default design's accent is `#7fa0c9`. The
 app repaints on mount, so this only shows before hydration or if JS fails — but the fallback should be
 the shipped design's seeds, not the competitor's colour.
-*Evidence:* `src/index.css:230`, `DEFAULT_PRESET_ID = 'nordico'`. *Fix in **P2**, one line + a test.*
+*Evidence:* `src/index.css:230`, `DEFAULT_PRESET_ID = 'nordico'`.
+**Fixed (2026-12-04):** all six accent fallbacks (`accent`, `accent-ink`, `accent-solid`, light and
+dark, in both `:root` and the `@property` initial values) are now `nordico` as `resolvePalette`
+derives it. `tests/theme.test.ts` re-derives them and fails if the sheet drifts. The brand mark's
+purple is a separate asset and was left alone.
 
 **A11 · The sidebar resizer is 6×900px.** Exempt as a splitter (`role="separator"` territory) and fine
 for a mouse; on touch it is a 6px target. Noted, not recommended for change unless the drawer gets a
 resize gesture.
+
+**A12 · The tree had no label column (found 2026-12-04, on a real workspace).** The audit's seed
+data was a flat list, so it never showed this: a folder row spent 37px (chevron + folder glyph +
+two gaps) before its name, a note row spent none, and a canvas spent 14px on its inline glyph. So
+at depth 0 names started at **x=14 / 28 / 51** depending on kind, and a note *inside* a folder
+started at **x=26**, left of its own parent's name (51). Note rows were also **30px** against the
+folder's **32px** (DESIGN §4), because the padding comment said "7px" and the value said 6px.
+**Fixed:** the folder glyph is gone (the chevron already says "this opens", and §4 allows identity,
+one fact, one action); a note row carries an empty chevron-wide `.file-mark` slot, in which a canvas
+or shared glyph hangs instead of pushing the title; `.file-item` is `min-height: 32px` (44px on
+touch). Measured at 1280 on 40 rows: one column per depth (**32 / 44**), every row **32px**; at 390
+the drawer rows are **44px** on one column. Test in `tests/sidebar.test.tsx` ("starts every name at
+one depth on the same column").
 
 ---
 
@@ -242,10 +274,9 @@ resize gesture.
 
 ## Still open
 
-1. **A3, the title scale.** Does the note's title live in the frame (inline title) or in the page
-   (`h1`)? Keeping both, 4.8px apart on desktop and 0.8px apart on a phone, is the only option that is
-   wrong. Blocked on a decision, not on code.
-2. **A4 is a doc decision before a code decision.** Which changes — the sentence in DESIGN §2, or the
-   light palette?
-3. **A3's mobile bar** (decided, not built): one document at a time on a phone, tab strip replaced by
-   a floating bottom bar with previous / next / new / count / menu.
+Nothing from A1–A12 except **A9** (the differentiator surface, P3) and **A11** (the 6px resizer,
+noted, not recommended).
+
+One new item seen while closing A6: Settings ▸ Vault's **Export everything** is an accent-filled
+button, which DESIGN §4 rules out ("one primary action … as text-weight and a hairline, not as an
+accent fill"). Not changed here.

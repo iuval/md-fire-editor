@@ -320,11 +320,22 @@ export function derivePalette(seeds: Seeds, appearance: Appearance): Palette {
   const tint = Math.min(0.04, Math.max(0.005, accent.C * 0.16))
   const lift = dark ? 1 : -1
 
-  const bg = canvas
-  const page = dark ? surface(canvas, -0.05, Math.min(tint, canvas.C + tint), hue) : canvas
-  const bg2 = surface(canvas, lift * (dark ? 0.055 : 0.034), tint, hue)
-  const bg3 = surface(canvas, lift * (dark ? 0.085 : 0.065), tint * 1.2, hue)
-  const border = surface(canvas, lift * (dark ? 0.17 : 0.1), Math.min(0.05, accent.C * 0.3), hue)
+  // The page sits one step away from the chrome in both appearances (DESIGN §2):
+  // darker in dark designs, whiter in light ones. A light canvas that is already
+  // white has no room above it, so there the chrome steps down instead and the
+  // page keeps the white — the step survives either way. Before this the light
+  // page *was* the canvas, and the only thing separating sheet from frame was a
+  // 1.35:1 hairline.
+  const PAGE_STEP = 0.03
+  const headroom = dark ? 0 : Math.max(0, canvas.L + PAGE_STEP - 1)
+  const chrome: Oklch = { ...canvas, L: canvas.L - headroom }
+  const bg = chrome
+  const page = dark
+    ? surface(canvas, -0.05, Math.min(tint, canvas.C + tint), hue)
+    : { L: clamp01(chrome.L + PAGE_STEP), C: canvas.C * 0.5, h: canvas.h }
+  const bg2 = surface(chrome, lift * (dark ? 0.055 : 0.034), tint, hue)
+  const bg3 = surface(chrome, lift * (dark ? 0.085 : 0.065), tint * 1.2, hue)
+  const border = surface(chrome, lift * (dark ? 0.17 : 0.1), Math.min(0.05, accent.C * 0.3), hue)
 
   const textBase: Oklch = {
     L: dark ? 0.94 : 0.19,

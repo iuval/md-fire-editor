@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { t } from '../src/i18n/index.ts'
 import {
@@ -179,6 +180,19 @@ describe('palette derivation', () => {
   it('derives a darker page than the bars in dark mode', () => {
     const palette = resolvePalette(presetState(DEFAULT_PRESET_ID), 'dark')
     expect(relativeLuminance(palette.page)).toBeLessThan(relativeLuminance(palette.bg))
+  })
+
+  it('derives a whiter page than the bars in light mode, even on a white canvas', () => {
+    // Audit 2, A4: the light page used to *be* the canvas (ratio 1.00), so the
+    // sheet and the frame were one surface split by a hairline.
+    for (const { id } of PRESETS) {
+      const palette = resolvePalette({ ...presetState(id), appearance: 'light' }, 'light')
+      expect(relativeLuminance(palette.page), id).toBeGreaterThan(relativeLuminance(palette.bg))
+      expect(contrastRatio(palette.page, palette.bg), id).toBeGreaterThanOrEqual(1.05)
+    }
+    const white = derivePalette({ canvas: '#ffffff', accent: '#4c6a92' }, 'light')
+    expect(white.page).toBe('#ffffff')
+    expect(contrastRatio(white.page, white.bg)).toBeGreaterThanOrEqual(1.05)
   })
 
   it('falls back to a sane palette when the seeds are not colors', () => {
@@ -373,3 +387,31 @@ const CSS_TOKEN_NAMES: Record<string, string> = {
   success: 'success',
   warning: 'warning',
 }
+
+describe('the pre-JS fallback', () => {
+  // `:root` paints before the theme module runs, and again if it never does.
+  // That frame has to be the shipped design, not the stock violet the sheet
+  // started with (audit 2, A10).
+  const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8')
+  const declared = (token: string) => css.match(new RegExp(`^  --${token}: (#[0-9a-f]{6});`, 'm'))?.[1]
+  const initial = (token: string) =>
+    css.match(new RegExp(`@property --${token} \\{[^}]*initial-value: (#[0-9a-f]{6});`))?.[1]
+
+  it('is the default preset\'s accent family in both appearances', () => {
+    const state = presetState(DEFAULT_PRESET_ID)
+    const light = resolvePalette(state, 'light')
+    const dark = resolvePalette(state, 'dark')
+    const expected: Record<string, string> = {
+      'color-accent': light.accent,
+      'color-accent-dark': dark.accent,
+      'color-accent-ink': light.accentInk,
+      'color-accent-ink-dark': dark.accentInk,
+      'color-accent-solid': light.accentSolid,
+      'color-accent-solid-dark': dark.accentSolid,
+    }
+    for (const [token, value] of Object.entries(expected)) {
+      expect(declared(token), token).toBe(value)
+      expect(initial(token), token).toBe(value)
+    }
+  })
+})

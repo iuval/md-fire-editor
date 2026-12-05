@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Bell,
   ChevronRight,
-  Folder,
   FolderPlus,
   Frame,
   Inbox,
@@ -651,10 +650,16 @@ export function Sidebar({
           title={title}
           style={{ paddingLeft: rowIndent(depth) }}
         >
+          {/* The mark slot is the width of a folder's chevron, so every name at
+              one depth starts on the same column whatever kind of row it is. A
+              canvas or a shared note hangs its glyph there instead of pushing its
+              title right. */}
+          <span className="file-mark" aria-hidden="true">
+            {note.kind === 'canvas' ? <Frame size={10} /> : shared ? <Link2 size={10} /> : null}
+          </span>
           <span className="file-name">
-            {shared && <Link2 size={10} style={{ marginRight: 4, opacity: 0.55, verticalAlign: 'middle' }} />}
-            {note.kind === 'canvas' && (
-              <Frame size={10} style={{ marginRight: 4, opacity: 0.55, verticalAlign: 'middle' }} />
+            {shared && note.kind === 'canvas' && (
+              <Link2 size={10} style={{ marginRight: 4, opacity: 0.55, verticalAlign: 'middle' }} />
             )}
             {title}
           </span>
@@ -788,7 +793,6 @@ export function Sidebar({
                     <div className="folder-row folder-row--naming">
                       <div className="folder-toggle" style={{ paddingLeft: rowIndent(node.depth) }}>
                         <ChevronRight size={12} className={`chev${isOpenFolder ? ' open' : ''}`} />
-                        <Folder size={13} style={{ flexShrink: 0, opacity: 0.75 }} />
                         <FolderNameInput
                           label={t('sidebar.newFolder')}
                           placeholder={t('app.folderName')}
@@ -834,8 +838,10 @@ export function Sidebar({
                       aria-label={`${node.path}${visibleFacts}: ${folderAction}${isTarget ? `. ${t('sidebar.dropTarget')}` : ''}`}
                       style={{ paddingLeft: rowIndent(node.depth) }}
                     >
+                      {/* No folder glyph: the chevron already says "this opens", and a
+                          second icon pushed folder names 19px right of the notes beside
+                          them (DESIGN §4: identity, one fact, one action). */}
                       <ChevronRight size={12} className={`chev${isOpenFolder ? ' open' : ''}`} />
-                      <Folder size={13} style={{ flexShrink: 0, opacity: 0.75 }} />
                       <span className="folder-name" title={node.path}>
                         {name}
                       </span>

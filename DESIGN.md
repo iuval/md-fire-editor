@@ -43,7 +43,7 @@ Rules are relationships:
 
 | Role | Token | Relationship that must hold | Never |
 |------|-------|-----------------------------|-------|
-| Page (the document sheet) | `--color-page` | one step *away* from the chrome bg — darker in dark designs, whiter in light ones | equal to `--color-bg` (see §6) |
+| Page (the document sheet) | `--color-page` | one step *away* from the chrome bg — darker in dark designs, whiter in light ones (`derivePalette`'s `PAGE_STEP`; a canvas already at white steps the chrome down instead) | equal to `--color-bg` (see §6) |
 | Chrome surface | `--color-bg` | the default surface: sidebar, bars, menus, dialogs | painted behind body content |
 | Recessed chrome | `--color-bg-2` | one luminance step from `--color-bg`, used for rows, wells, code | a second accent |
 | Raised chrome | `--color-bg-3` | hover and pressed states | anything at rest |
@@ -102,7 +102,7 @@ Collapse to:
 | `title` | 15 | dialog and panel titles |
 | `doc-body` | 16 / 1.65 | prose — 450 weight |
 | `doc-h3..h1` | 1.13 / 1.3 / 1.55 em of body | headings, 650, −0.015em tracking |
-| `doc-title` | 1.85 em | the note's own title, 650, −0.02em |
+| `doc-title` | 1.85 em | **the** note's title — the inline field above the page, 650, −0.02em. A `#` heading in the body is the writer's content, not a second title, and the frame never hides or restyles it to match |
 | `display` | 20 / 22 / 24 / 28 | one home each: phone page title, credit balance, sign-in headline, usage hero |
 
 Nine chrome and document steps plus a four-step display rung, instead of seventeen sizes anywhere.
@@ -156,10 +156,12 @@ own font size, so the 29.6px note title gets a 1065px cap while the 16px body ge
 uses ten distinct radii (2,3,4,5,6,7,8,9,10,999) including two declared tokens that lose to ad-hoc
 values [OBSERVED]; every one of those is an unratified decision. `--radius-panel` becomes 7.
 
-**Spacing**: the sheet has no scale — paddings and gaps accumulate at 1,2,3,4,5,6,7,8,9,10,12,14,16,24
-[OBSERVED]. Ratify a 2px-grid ladder (2,4,8,12,16,24) and treat anything else as a bug. Optical
-one-offs may exist, but they must be commented, because an uncommented `padding: 9px` is
-indistinguishable from drift.
+**Spacing**: one 2px-grid ladder for padding, margin and gap — **2, 4, 6, 8, 12, 16, 24, 32, 40** —
+plus `1px`, which is the hairline step (an optical nudge against a 1px border, never a layout
+distance). 6 is on the ladder because the frame row is built from it: a 20px line plus 6 + 6 is the
+32px row. 32 and 40 are the page's gutters. `10px` was the drift this replaced (39 uses doing the job
+of 8 or 12); it moved to 12. `tests/design-scale.test.ts` fails on any other value, so a new
+distance is a question ("which step is this?"), not a number.
 
 **Whitespace philosophy.** The page earns generosity; the frame earns density. Extra space in the
 frame is a failure (it means a row is pretending to be a section); extra space on the page is the
@@ -212,6 +214,7 @@ Never four at once; a menu over a dialog over a row is already the ceiling.
 | Let a row's actions appear on hover, and stay when the row holds focus | Paint one ⋯ per row, always, so the panel reads as a field of buttons |
 | Put the version and the date in the note's margin | Put a sync or usage badge on the page |
 | Let a long name truncate with a tooltip | Let it push the count column off-canvas |
+| Start every name at one depth on one column; hang a type glyph in the chevron's slot | Give folders a second icon, or let a glyph push a note's title right |
 | Add a size by deleting a size | Add a 10th radius because this one control "needs" 9px |
 
 ---

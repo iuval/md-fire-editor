@@ -39,6 +39,22 @@ describe('the sheet keeps its scale', () => {
     expect(shapes.filter((radius) => !shorthand.test(radius))).toEqual([])
   })
 
+  it('spaces on the 2px ladder, and nothing else', () => {
+    // DESIGN §5. Padding, margin and gap had eleven values, with 10px (39 uses)
+    // doing the job of 8 or 12. 6px is on the ladder because the frame row is
+    // built from it (20px line + 6 + 6 = 32). 1px is the hairline step: optical
+    // nudges against a 1px border, never a layout distance. A `var()` fallback
+    // is the variable's own value, so it is not counted here.
+    const LADDER = ['0', '1', '2', '4', '6', '8', '12', '16', '24', '32', '40']
+    const found = new Set<string>()
+    for (const match of css.matchAll(/^\s*(?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)?:([^;\n]+)/gm)) {
+      const value = match[1].replace(/var\([^()]*\)/g, '')
+      for (const px of value.matchAll(/(?<![\w.])-?([\d.]+)px/g)) found.add(px[1])
+    }
+    expect(found.size).toBeGreaterThan(5)
+    expect([...found].filter((value) => !LADDER.includes(value))).toEqual([])
+  })
+
   it('measures the text column in rem, never em or ch', () => {
     // `em` resolves against the element's own size (the 29.6px note title got a
     // 1065px cap), and `ch` is the width of a `0`, which overshoots Inter by a fifth.
