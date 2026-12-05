@@ -6,6 +6,7 @@ import {
   browserSessionPersistence,
   indexedDBLocalPersistence,
   initializeAuth,
+  onAuthStateChanged,
   signInWithPopup,
   type Auth,
   type PopupRedirectResolver,
@@ -97,23 +98,10 @@ try {
     // measured, and both still started the reCAPTCHA fetch before 90 ms.
     //
     // The cost is deliberate: in monitor mode the console no longer sees the
-    // requests of a page's first two quiet seconds. Nothing is enforced, so
-    // nothing breaks.
-    const appCheckKey = import.meta.env.VITE_APPCHECK_SITE_KEY as string | undefined
-    if (appCheckKey) {
-      scheduleAppCheck(() => {
-        try {
-          initializeAppCheck(createdApp, {
-            provider: new ReCaptchaEnterpriseProvider(appCheckKey),
-            isTokenAutoRefreshEnabled: true,
-          })
-        } catch (e) {
-          // A bad or revoked key must not take the app down: App Check is
-          // observability right now, not a gate.
-          console.warn('App Check init failed (ignored while unenforced):', e)
-        }
-      })
-    }
+    // requests of a page's first two quiet seconds, nor the sign-in request
+    // itself (see below). Nothing is enforced, so nothing breaks — but before
+    // enforcement is turned on, both waits have to go. The key and the call are
+    // further down, once Auth exists.
 
     // `initializeAuth` rather than `getAuth`, because of what `getAuth` does with
     // the popup/redirect resolver: given one at init, Auth *awaits* its iframe
@@ -132,6 +120,33 @@ try {
       persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence],
       popupRedirectResolver: deferredPopupResolver(),
     })
+
+    // Signed-in sessions only. A visitor's workspace lives in localStorage and
+    // makes no Firestore call there is a token to attach to, yet the provider
+    // cost them ~1.75 s of phone CPU (reCAPTCHA's 350 kB script, its iframe and
+    // worker) a couple of seconds into the visit — measured in a mobile
+    // Lighthouse trace. It starts the first time Auth reports a user, still
+    // behind `scheduleAppCheck`, and is never torn down on sign-out: the
+    // provider is per app, and initialising it twice throws.
+    const appCheckKey = import.meta.env.VITE_APPCHECK_SITE_KEY as string | undefined
+    if (appCheckKey) {
+      const stopWatching = onAuthStateChanged(authInstance, (user) => {
+        if (!user) return
+        stopWatching()
+        scheduleAppCheck(() => {
+          try {
+            initializeAppCheck(createdApp, {
+              provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+              isTokenAutoRefreshEnabled: true,
+            })
+          } catch (e) {
+            // A bad or revoked key must not take the app down: App Check is
+            // observability right now, not a gate.
+            console.warn('App Check init failed (ignored while unenforced):', e)
+          }
+        })
+      })
+    }
 
     dbInstance = initializeFirestore(app, {
       // The SDK's default LRU threshold is 40 MB of serialised documents, and an
