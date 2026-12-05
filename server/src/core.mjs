@@ -59,6 +59,9 @@ const DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
 /** Sentinela para borrar un campo en un `set` con merge. */
 export const DELETE_FIELD = Symbol.for('firemd.delete-field')
 
+/** Firestore auto-ids (20 chars) and anything the clients mint: one plain segment. */
+const NOTE_ID = /^[A-Za-z0-9_-]{1,128}$/
+
 export const docPath = {
   note: (noteId) => `notes/${noteId}`,
   folder: (folderId) => `folders/${folderId}`,
@@ -281,6 +284,9 @@ export async function executeNoteOperation(store, input) {
 
   if (!senderUid) return failure(401, 'unauthenticated')
   if (typeof noteId !== 'string' || !noteId) return failure(400, 'missing-note')
+  // The id becomes a Firestore path segment and the Admin SDK skips the rules,
+  // so a decoded `%2F` must never turn `notes/{id}` into a deeper document.
+  if (!NOTE_ID.test(noteId)) return failure(400, 'invalid-note')
   if (!(kind in OP_WRITES)) return failure(400, 'unknown-kind')
   if (typeof opId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(opId)) {
     return failure(400, 'invalid-op-id')

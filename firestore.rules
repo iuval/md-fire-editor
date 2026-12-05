@@ -103,10 +103,19 @@ service cloud.firestore {
     // identified by email so the account works before its `admins/{uid}` doc
     // exists; the app creates that doc on first sign-in.
 
+    // The email claim only counts once Google has verified it: a provider that
+    // lets someone type an address (email/password, a custom token) must not be
+    // able to mint an admin.
+    function isBootstrapAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'iuvalgoldansky@gmail.com';
+    }
+
     function isAdmin() {
       return signedIn()
         && (exists(/databases/$(database)/documents/admins/$(uid()))
-          || request.auth.token.email == 'iuvalgoldansky@gmail.com');
+          || isBootstrapAdmin());
     }
 
     // El proxy prepago (Cloud Run) es el único escritor del canal caliente: es
@@ -474,15 +483,26 @@ service cloud.firestore {
     // ---------- collaborator directory ----------
     // Document id is sha256(lowercased email); entries are readable one by one
     // but never listable, so the directory cannot be harvested.
+    //
+    // An entry is how "share by email" turns an address into a uid, so only
+    // the account that owns that address may write it: the id must be the hash
+    // of the caller's own verified email. Without this, anyone (an anonymous
+    // CLI session included) could publish or overwrite the entry for somebody
+    // else's address and receive whatever gets shared with that person.
+    function ownEmail() {
+      return request.auth.token.email.lower();
+    }
+
     match /userIndex/{entryId} {
       allow get: if signedIn();
 
       allow create, update: if signedIn()
-        && entryId.matches('[0-9a-f]{64}')
+        && request.auth.token.email_verified == true
+        && isString(request.auth.token.email)
+        && entryId == hashing.sha256(ownEmail()).toHexString().lower()
         && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'updatedAt'])
         && request.resource.data.uid == uid()
-        && isString(request.resource.data.email)
-        && request.resource.data.email.size() <= 320
+        && request.resource.data.email == ownEmail()
         && isString(request.resource.data.name)
         && request.resource.data.name.size() <= 120
         && isTimestamp(request.resource.data.updatedAt);
@@ -550,9 +570,7 @@ service cloud.firestore {
       allow get: if signedIn() && adminId == uid();
       allow list: if false;
       // El bootstrap por email crea su propio documento; nadie más escribe.
-      allow create: if signedIn()
-        && adminId == uid()
-        && request.auth.token.email == 'iuvalgoldansky@gmail.com';
+      allow create: if adminId == uid() && isBootstrapAdmin();
       allow update, delete: if false;
     }
 

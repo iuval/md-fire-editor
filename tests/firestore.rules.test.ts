@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -951,15 +952,47 @@ describe('collaboration sub-collections respect roles', () => {
 })
 
 describe('userIndex', () => {
-  const hash = 'a'.repeat(64)
-  const entry = { uid: OWNER, email: 'a@b.com', name: 'Ana', updatedAt: ts() }
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+  const hash = sha('ana@b.com')
+  const entry = { uid: OWNER, email: 'ana@b.com', name: 'Ana', updatedAt: ts() }
+  /** A signed-in account whose token carries this email. */
+  const emailDb = (uid: string, email: string, verified = true) =>
+    env.authenticatedContext(uid, { email, email_verified: verified }).firestore()
 
   it('user can publish their own entry', async () => {
-    await assertSucceeds(setDoc(doc(db(OWNER), 'userIndex', hash), entry))
+    await assertSucceeds(setDoc(doc(emailDb(OWNER, 'ana@b.com'), 'userIndex', hash), entry))
+  })
+
+  it('the entry id follows the lowercased token email', async () => {
+    await assertSucceeds(setDoc(doc(emailDb(OWNER, 'Ana@B.com'), 'userIndex', hash), entry))
   })
 
   it('cannot publish an entry for somebody else', async () => {
-    await assertFails(setDoc(doc(db(EDITOR), 'userIndex', hash), entry))
+    await assertFails(setDoc(doc(emailDb(EDITOR, 'eve@b.com'), 'userIndex', hash), entry))
+  })
+
+  it("cannot claim somebody else's address with their own uid", async () => {
+    const claim = { ...entry, uid: EDITOR }
+    await assertFails(setDoc(doc(emailDb(EDITOR, 'eve@b.com'), 'userIndex', hash), claim))
+    await assertFails(setDoc(doc(db(EDITOR), 'userIndex', hash), claim))
+    await assertFails(setDoc(doc(anonDb(EDITOR), 'userIndex', hash), claim))
+  })
+
+  it("cannot overwrite somebody else's existing entry", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'userIndex', hash), entry)
+    })
+    const claim = { ...entry, uid: EDITOR, email: 'eve@b.com' }
+    await assertFails(setDoc(doc(emailDb(EDITOR, 'eve@b.com'), 'userIndex', hash), claim))
+  })
+
+  it('the stored email must be the token email', async () => {
+    const other = { ...entry, email: 'someone@else.com' }
+    await assertFails(setDoc(doc(emailDb(OWNER, 'ana@b.com'), 'userIndex', hash), other))
+  })
+
+  it('an unverified email cannot publish', async () => {
+    await assertFails(setDoc(doc(emailDb(OWNER, 'ana@b.com', false), 'userIndex', hash), entry))
   })
 
   it('signed-in users can read an entry by id', async () => {
@@ -974,7 +1007,7 @@ describe('userIndex', () => {
   })
 
   it('the id must be a sha256 hex digest', async () => {
-    await assertFails(setDoc(doc(db(OWNER), 'userIndex', 'ana@b.com'), entry))
+    await assertFails(setDoc(doc(emailDb(OWNER, 'ana@b.com'), 'userIndex', 'ana@b.com'), entry))
   })
 })
 
@@ -1144,9 +1177,17 @@ describe('sharing is not gated by plan', () => {
 describe('admins', () => {
   it('the bootstrap admin creates its own admins document', async () => {
     const adminDb = env
-      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com' })
+      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com', email_verified: true })
       .firestore()
     await assertSucceeds(setDoc(doc(adminDb, 'admins', OWNER), { createdAt: ts() }))
+  })
+
+  it('an unverified bootstrap email is not admin', async () => {
+    const spoofDb = env
+      .authenticatedContext(VIEWER, { email: 'iuvalgoldansky@gmail.com', email_verified: false })
+      .firestore()
+    await assertFails(setDoc(doc(spoofDb, 'admins', VIEWER), { createdAt: ts() }))
+    await assertFails(getDoc(doc(spoofDb, 'usage', OWNER)))
   })
 
   it('nobody else can create an admins document', async () => {
@@ -1164,7 +1205,7 @@ describe('admins', () => {
 
   it('the bootstrap email is admin without a document', async () => {
     const adminDb = env
-      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com' })
+      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com', email_verified: true })
       .firestore()
     await assertSucceeds(getDoc(doc(adminDb, 'usage', VIEWER)))
     await assertFails(getDoc(doc(db(VIEWER), 'usage', OWNER)))

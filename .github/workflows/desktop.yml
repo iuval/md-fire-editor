@@ -8,6 +8,10 @@ on:
     tags:
       - 'desktop-v*'
 
+# Read-only token: nothing here pushes, comments or publishes.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: ${{ matrix.os }}

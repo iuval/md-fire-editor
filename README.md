@@ -6,6 +6,9 @@ simultánea con CRDT (Yjs), login con Google, PWA instalable y fallback offline.
 - **Live:** https://firemd.app (heredado: https://md-sync-app.web.app)
 - **Stack:** React 19 + Vite + TypeScript · Tiptap (ProseMirror) · Yjs · Firebase Auth +
   Firestore + Hosting
+- **Además:** CLI y servidor MCP para agentes (`agent/`), proxy prepago en Cloud Run
+  (`server/`, ver [`docs/proxy.md`](docs/proxy.md)) y app de escritorio de sync con una carpeta
+  local (`desktop/`, ver [`desktop/README.md`](desktop/README.md))
 
 ## Carpetas y permisos
 
@@ -35,8 +38,9 @@ Al mover una nota a una carpeta hereda su ACL; al sacarla vuelve a ser privada d
 
 **Agregar gente por email** no requiere backend: cada usuario publica
 `userIndex/{sha256(email)}` (legible uno por uno, nunca listable) y `profiles/{uid}` con su
-nombre para mostrarlo en el panel. Si alguien nunca entró con Google, no existe en el
-directorio y el panel lo avisa.
+nombre para mostrarlo en el panel. Las reglas sólo dejan escribir la entrada cuyo id es el hash
+del email **verificado** del propio token, así que nadie puede reclamar la dirección de otra
+persona. Si alguien nunca entró con Google, no existe en el directorio y el panel lo avisa.
 
 ## Roadmap
 
@@ -70,7 +74,7 @@ notes/{noteId}                    título, tags, ACL (propia o heredada) y tama�
 notes/{noteId}/body/main          el cuerpo en markdown (1 documento, misma ACL)
 notes/{noteId}/updates/{id}       bloque: { v, jid, hash, bytes, data, clientId }
 notes/{noteId}/collab/manifest    snapshot + state vector + jid más alto
-notes/{noteId}/presence/{uid}     presencia + cursor (heartbeat 20 s, throttle 1,2 s)
+notes/{noteId}/presence/{uid}     presencia + cursor (heartbeat 10 s con pares, throttle 1,2 s)
 userIndex/{sha256(email)}         directorio para agregar colaboradores
 profiles/{uid}                    nombre visible de cada persona
 ```
@@ -89,8 +93,9 @@ por bytes o por inactividad, y poda **exactamente** los ids que entraron en el s
   re-aplicar no duplica texto.
 - Cuando la bitácora pasa de 40 bloques o 160 KB (o queda inactiva 5 min), un cliente
   escribe el estado completo en `collab/manifest` y poda exactamente los ids incluidos.
-- La presencia (nombre, color, cursor) viaja por `presence/{uid}` con heartbeats;
-  los registros con más de 45 s se ignoran. Los cursores remotos usan
+- La presencia (nombre, color, cursor) viaja por `presence/{uid}` con heartbeats (10 s
+  si hay alguien más en la nota, 60 s si estás solo); los registros con más de 25 s se
+  ignoran. Los cursores remotos usan
   `RelativePosition` de Yjs, así que sobreviven a ediciones concurrentes.
 
 Consecuencia práctica: dos personas pueden escribir el mismo párrafo al mismo tiempo
@@ -119,8 +124,10 @@ latencia o más de ~50 editores por documento, conviene un provider websocket
 | Borrar nota | solo el dueño de la nota |
 | Borrar carpeta | el dueño (`ownerId`) o un co-dueño invitado con rol `dueño` |
 | Vaciar una carpeta que se borra | el dueño de la carpeta devuelve cada nota a su autor (`aclSource: 'own'`), sin reescribir quién la escribió |
-| Escribir `updates` / `collab/state` / `presence` | quien pueda escribir la nota |
-| Leer `userIndex` | uno por id (nunca `list`); escribir solo el propio `uid` |
+| Escribir `updates` / `collab/state` / `presence` | quien pueda escribir la nota (con el proxy prepago en modo *enforced*, `updates` y el cuerpo sólo los escribe el proxy) |
+| Leer `userIndex` | uno por id (nunca `list`) |
+| Escribir `userIndex` | sólo la entrada `sha256(email)` del propio email verificado, con el propio `uid` |
+| Leer/escribir `credits`, `usage`, `allowance` | cada uno lee lo suyo; el saldo sólo lo escribe el proxy (Admin SDK) o un admin |
 | Colecciones no declaradas | denegado (catch-all) |
 
 Una nota con `aclSource == 'folder'` no puede tener una ACL distinta a la de su carpeta:
@@ -128,9 +135,10 @@ la regla lo verifica con un `get()` de la carpeta, así que un cliente no puede
 "auto-compartirse" editando el documento de la nota.
 
 Validaciones activas en reglas: campos permitidos por colección (lista blanca), tipos,
-cuerpo ≤ 600 KB en bytes (el cliente corta en 250.000 caracteres), `title` ≤ 300 caracteres,
+cuerpo ≤ 600.000 caracteres (el cliente corta en 250.000), `title` ≤ 300 caracteres,
 `access` en enum, `ownerId` y `createdAt` inmutables, el dueño no puede degradarse a sí
-mismo, `roles` y `memberIds` deben estar sincronizados, updates ≤ 400 KB, presencia ≤ 4/8 KB.
+mismo, `roles` y `memberIds` deben estar sincronizados (≤ 50 miembros), bloques de `updates`
+≤ 500 KB, cursor/selección de presencia ≤ 4/8 KB.
 
 El cuerpo está separado de la nota a propósito: el listado del panel lateral es **una** query
 en vivo sobre `notes` (todos los documentos que el usuario puede ver), así que un cuerpo
@@ -157,10 +165,10 @@ aunque el cliente lo intente a mano.
   `Cross-Origin-Opener-Policy: same-origin-allow-popups` (necesario para el popup de Google).
 - **Cache**: assets hasheados inmutables; `index.html`, `sw.js` y el manifest sin cache
   (evita servir bundles viejos).
-- **App Check** listo sólo para la web: definí `VITE_APPCHECK_SITE_KEY` (reCAPTCHA v3) y
-  después *enforce* en la consola de Firebase. Sin la variable, la app funciona igual. La
-  site key de reCAPTCHA tiene que incluir **`firemd.app` y `www.firemd.app`**, si no las
-  llamadas fallan en el dominio nuevo.
+- **App Check** listo sólo para la web: definí `VITE_APPCHECK_SITE_KEY` (reCAPTCHA
+  **Enterprise**, ver `.env.example`). Sin la variable, la app funciona igual. La site key
+  tiene que incluir **`firemd.app` y `www.firemd.app`**, si no las llamadas fallan en el
+  dominio nuevo.
 
   **No pasar a *enforced* todavía:** la CLI (`agent/`) y la app de escritorio
   (`desktop/`) hablan con Identity Toolkit y Firestore por REST sin token de App Check
@@ -168,12 +176,26 @@ aunque el cliente lo intente a mano.
   corta `firemd login` y el login del desktop; enforcing en Firestore corta todo
   `mdfire ls/cat/patch`. Para enforcear hay que darle a esos clientes un provider
   propio (token firmado por una Cloud Function) o dejarlos fuera.
-- **Auth**: solo Google. No hay usuario anónimo ni signup por email. La sesión se
-  persiste en IndexedDB (`browserLocalPersistence`).
+- **Auth**: en la web, solo Google; no hay signup por email. La sesión se persiste en
+  IndexedDB (`browserLocalPersistence`). La única cuenta anónima es la de
+  `firemd login --agent` (ver *Agentes de IA*), y las reglas no la dejan crear documentos
+  propios: sólo escribe en lo que un dueño le compartió.
+- **Admin**: la cuenta admin inicial se reconoce por email en `firestore.rules`, y sólo si el
+  token trae `email_verified == true`.
+- **Proxy (`server/`)**: verifica el ID token de Firebase (con revocación), valida que el id
+  de la nota sea un solo segmento, sólo devuelve al usuario del checkout a un origen de la
+  app, verifica la firma del webhook de Polar (Standard Webhooks, tolerancia de 5 min) y
+  acredita de forma idempotente por orden. Los errores 5xx no exponen el detalle interno.
 - **XSS**: el contenido se edita como documento ProseMirror y se serializa con
   `tiptap-markdown` (`html: false`), nunca se inyecta HTML crudo en el DOM.
 - **Secretos**: `.env` no se commitea (la config web de Firebase no es secreta; lo que
-  protege los datos son las reglas + la restricción de la API key).
+  protege los datos son las reglas + la restricción de la API key). Los secretos del proxy
+  (`POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`) viven en las variables de Cloud Run, nunca
+  en el repo.
+
+Si encontrás un problema de seguridad, avisá en privado con un
+[security advisory](https://github.com/iuval/md-fire-editor/security/advisories/new) en vez
+de abrir un issue público.
 
 ### Recomendado para producción real
 
@@ -183,9 +205,9 @@ aunque el cliente lo intente a mano.
    30 s), así que los primeros requests van sin token. En *monitor* eso sólo
    cuesta cobertura; en *enforced* se rechazan.
 2. Plan **Blaze** + backups/PITR de Firestore.
-3. Definir un presupuesto de alertas: cada sesión de tipeo escribe ~2 updates/s
-   mientras se escribe (agrupados a 400 ms). Con uso intensivo conviene subir el
-   debounce en `src/lib/collab/provider.ts` o mover el transporte a RTDB.
+3. Definir un presupuesto de alertas: cada sesión de tipeo escribe hasta ~3 updates/s
+   mientras se escribe (throttle de 350 ms). Con uso intensivo conviene subir `FLUSH_MS`
+   en `src/lib/collab/provider.ts` o mover el transporte a RTDB.
 
 ## Agentes de IA
 
@@ -291,12 +313,18 @@ precondición del `commit` hace fallar al agente en vez de pisar el cambio.
 ## Tests
 
 ```bash
-npm test             # 19 tests: convergencia CRDT, ACL/carpetas, editor en jsdom
-npm run test:rules   # 63 tests de firestore.rules contra el emulador
-npm run test:collab  # 7 tests de colaboración real (2 clientes, presencia, viewer)
-npm run test:agent   # 17 tests de la CLI/MCP con reglas aplicadas (auth anónima real)
-npm run test:all     # todo (requiere Java para el emulador)
+npm test                  # unitarios (= test:unit): CRDT, ACL/carpetas, editor en jsdom, proxy…
+npm run test:rules        # firestore.rules contra el emulador
+npm run test:collab       # colaboración real (2 clientes, presencia, viewer)
+npm run test:agent        # CLI/MCP con reglas aplicadas (auth real del emulador)
+npm run test:vault        # import/export de vault de la CLI contra el emulador
+npm run test:proxy        # proxy prepago y checkout, sin red
+npm run test:proxy:store  # el store del proxy contra el emulador
+npm run test:all          # unit + rules + collab + agent + vault (requiere Java 21+)
 ```
+
+CI (`.github/workflows/tests.yml`) corre lint, unitarios, reglas y colaboración en cada push a
+`main` y en cada pull request, sin secretos.
 
 Los tests de colaboración levantan el emulador de Firestore, conectan dos clientes Yjs
 reales y verifican que convergen, que un cliente tardío se hidrata desde la bitácora y
@@ -420,27 +448,30 @@ activo en la CLI.
 
 ```
 src/
-├── components/
-│   ├── CollaborativeEditor.tsx   Tiptap + Yjs + cursores remotos
-│   ├── PaneBar.tsx               franja mínima: título, presencia, estado
-│   ├── Menu.tsx                  menú contextual (compartir, mover, borrar, sesión)
-│   ├── ShareDialog.tsx           roles, enlaces y alta por email
-│   ├── InputDialog.tsx           crear / renombrar carpeta
-│   ├── MoveDialog.tsx            mover nota entre carpetas
-│   └── Sidebar.tsx               árbol de carpetas + notas
-├── hooks/useFirebase.ts          sesión + workspace (notas/carpetas) + migración v1
+├── components/                  UI: Workspace, Sidebar, NotePane, TabStrip, PaneBar,
+│                                CollaborativeEditor (Tiptap + Yjs), CanvasEditor,
+│                                ShareDialog, SettingsDialog, AgentsPanel, UsagePanel…
+├── hooks/useFirebase.ts         sesión + workspace (notas/carpetas)
 ├── lib/
-│   ├── collab/provider.ts        transporte Yjs sobre Firestore
-│   ├── collab/awareness.ts       presencia compatible con y-protocols
-│   ├── collab/encoding.ts        base64 ↔ bytes/JSON
-│   ├── acl.ts                    roles y cheques de permiso
-│   ├── directory.ts              email → uid, nombres visibles
-│   └── notes.ts                  modelo, CRUD, sharing, propagación
-├── firebase.ts                   init, App Check, cache persistente
-└── firebaseConfig.ts             config desde env
-firestore.rules                   reglas (fuente de verdad de la seguridad)
-agent/                            CLI + servidor MCP para agentes de IA
-tests/                            reglas + colaboración + editor + agente
+│   ├── collab/                  transporte Yjs sobre Firestore, presencia, sesiones de nota
+│   ├── editor/                  extensiones de Tiptap, teclado, emisor de markdown
+│   ├── canvas/                  modelo y geometría de los canvas
+│   ├── acl.ts                   roles y cheques de permiso
+│   ├── directory.ts             email → uid, nombres visibles
+│   ├── notes.ts                 modelo, CRUD, sharing, propagación
+│   └── proxy.ts                 cliente del proxy prepago
+├── i18n/                        textos de la UI
+├── firebase.ts                  init, App Check, cache persistente
+└── firebaseConfig.ts            config desde env
+firestore.rules                  reglas (fuente de verdad de la seguridad)
+agent/                           CLI + servidor MCP para agentes de IA
+server/                          proxy prepago (Cloud Run): débito por operación y Polar
+desktop/                         app de escritorio (Rust + Tauri) de sync con una carpeta
+public/                          sitio estático: precios, privacidad, términos, agent.md
+landing/                         la landing
+scripts/                         build de la CLI, íconos, chequeo del sitio, modelo de precios
+docs/                            diseño, roadmap, precios y operación
+tests/                           unitarios, reglas, colaboración, agente, proxy
 ```
 
 ## UI
@@ -477,4 +508,4 @@ los archivos quedan versionados: ni el build de la app ni los tests lo necesitan
 
 ## Licencia
 
-MIT
+MIT — ver [`LICENSE`](LICENSE).

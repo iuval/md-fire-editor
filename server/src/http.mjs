@@ -16,6 +16,32 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '600',
 }
 
+/**
+ * Where checkout and the billing portal may send someone back to. The URL is
+ * client supplied, so without a check the proxy would mint a Polar page that
+ * ends on any site (an open redirect wearing our checkout). `ALLOWED_ORIGINS`
+ * extends the list; anything else is dropped and Polar uses its default page.
+ */
+const APP_ORIGINS = [
+  'https://firemd.app',
+  'https://www.firemd.app',
+  'https://md-sync-app.web.app',
+  'https://md-sync-app.firebaseapp.com',
+]
+
+export function safeReturnUrl(value, allowedOrigins = []) {
+  if (typeof value !== 'string' || !value) return undefined
+  let url
+  try {
+    url = new URL(value)
+  } catch {
+    return undefined
+  }
+  const local = url.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)
+  const known = APP_ORIGINS.includes(url.origin) || allowedOrigins.includes(url.origin)
+  return local || known ? url.href : undefined
+}
+
 class HttpError extends Error {
   constructor(status, code) {
     super(code)
@@ -175,7 +201,7 @@ export function createProxyHandler({
         await checkout.ensureCustomer({ uid: identity.uid, email: identity.email })
         const session = await checkout.createPortalSession({
           uid: identity.uid,
-          returnUrl: payload.returnUrl,
+          returnUrl: safeReturnUrl(payload.returnUrl, allowedOrigins),
         })
         json(res, 200, session, cors)
         return
@@ -199,8 +225,8 @@ export function createProxyHandler({
           uid: identity.uid,
           packUsd: amountUsd,
           email: identity.email,
-          successUrl: payload.successUrl,
-          cancelUrl: payload.cancelUrl,
+          successUrl: safeReturnUrl(payload.successUrl, allowedOrigins),
+          cancelUrl: safeReturnUrl(payload.cancelUrl, allowedOrigins),
         })
         json(res, 200, { ...session, amountUsd }, cors)
         return
@@ -210,7 +236,10 @@ export function createProxyHandler({
     } catch (err) {
       const status = Number(err?.status) || 500
       if (status >= 500) logger.error?.('proxy error', err)
-      json(res, status, { error: err?.code ?? err?.message ?? 'internal-error' }, cors)
+      // A 5xx message can carry an upstream body (Polar's error detail, a stack
+      // frame): it goes to the log, never to the caller.
+      const code = err?.code ?? (status < 500 ? err?.message : null) ?? 'internal-error'
+      json(res, status, { error: code }, cors)
     }
   }
 }

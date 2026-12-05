@@ -200,6 +200,37 @@ describe('proxy HTTP', () => {
     const response = await post('/v1/nope', {}, 'good')
     expect(response.status).toBe(404)
   })
+
+  it('un id de nota con %2F no baja a un subdocumento', async () => {
+    const response = await post(
+      `/v1/notes/${encodeURIComponent('n1/collab/manifest')}/blocks`,
+      { opId: 'op-00000001', block }
+    )
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: 'invalid-note' })
+  })
+
+  it('solo vuelve del checkout a un origen de la app', async () => {
+    await post('/v1/billing/checkout', { amountUsd: 5, successUrl: 'https://evil.test/x' })
+    expect(checkout.createSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ successUrl: undefined })
+    )
+    await post('/v1/billing/checkout', { amountUsd: 5, successUrl: 'https://firemd.app/?topup=ok' })
+    expect(checkout.createSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ successUrl: 'https://firemd.app/?topup=ok' })
+    )
+    await post('/v1/billing/checkout', { amountUsd: 5, successUrl: 'https://app.test/ok' })
+    expect(checkout.createSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ successUrl: 'https://app.test/ok' })
+    )
+  })
+
+  it('un 500 no devuelve el detalle del error de arriba', async () => {
+    checkout.createSession.mockRejectedValueOnce(new Error('polar checkout 422: secret detail'))
+    const response = await post('/v1/billing/checkout', { amountUsd: 5 })
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'internal-error' })
+  })
 })
 
 describe('proxy sin checkout configurado', () => {
