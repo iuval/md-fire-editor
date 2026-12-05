@@ -180,8 +180,9 @@ aunque el cliente lo intente a mano.
   IndexedDB (`browserLocalPersistence`). La única cuenta anónima es la de
   `firemd login --agent` (ver *Agentes de IA*), y las reglas no la dejan crear documentos
   propios: sólo escribe en lo que un dueño le compartió.
-- **Admin**: la cuenta admin inicial se reconoce por email en `firestore.rules`, y sólo si el
-  token trae `email_verified == true`.
+- **Admin**: una cuenta es admin si existe `admins/{uid}`. Ningún cliente puede crearlo; se
+  otorga con el Admin SDK: `node scripts/set-admin.mjs <email> [--project <id>] [--revoke]`
+  (usa `gcloud auth application-default login`).
 - **Proxy (`server/`)**: verifica el ID token de Firebase (con revocación), valida que el id
   de la nota sea un solo segmento, sólo devuelve al usuario del checkout a un origen de la
   app, verifica la firma del webhook de Polar (Standard Webhooks, tolerancia de 5 min) y

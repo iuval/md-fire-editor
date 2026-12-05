@@ -99,23 +99,11 @@ service cloud.firestore {
     }
 
     // ---------- admins ----------
-    // Admin accounts do not pay and have no quota. The bootstrap admin is
-    // identified by email so the account works before its `admins/{uid}` doc
-    // exists; the app creates that doc on first sign-in.
-
-    // The email claim only counts once Google has verified it: a provider that
-    // lets someone type an address (email/password, a custom token) must not be
-    // able to mint an admin.
-    function isBootstrapAdmin() {
-      return signedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.email == 'iuvalgoldansky@gmail.com';
-    }
-
+    // Admin accounts do not pay and have no quota. The flag is the
+    // `admins/{uid}` document, granted out of band with
+    // `node scripts/set-admin.mjs <email>` (Admin SDK); no client can mint it.
     function isAdmin() {
-      return signedIn()
-        && (exists(/databases/$(database)/documents/admins/$(uid()))
-          || isBootstrapAdmin());
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(uid()));
     }
 
     // El proxy prepago (Cloud Run) es el único escritor del canal caliente: es
@@ -569,9 +557,8 @@ service cloud.firestore {
       // the admins are is not a client concern.
       allow get: if signedIn() && adminId == uid();
       allow list: if false;
-      // El bootstrap por email crea su propio documento; nadie más escribe.
-      allow create: if adminId == uid() && isBootstrapAdmin();
-      allow update, delete: if false;
+      // Only the Admin SDK (scripts/set-admin.mjs) writes here.
+      allow create, update, delete: if false;
     }
 
     // ---------- user settings ----------

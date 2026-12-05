@@ -1175,24 +1175,26 @@ describe('sharing is not gated by plan', () => {
 })
 
 describe('admins', () => {
-  it('the bootstrap admin creates its own admins document', async () => {
-    const adminDb = env
-      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com', email_verified: true })
-      .firestore()
-    await assertSucceeds(setDoc(doc(adminDb, 'admins', OWNER), { createdAt: ts() }))
-  })
-
-  it('an unverified bootstrap email is not admin', async () => {
-    const spoofDb = env
-      .authenticatedContext(VIEWER, { email: 'iuvalgoldansky@gmail.com', email_verified: false })
-      .firestore()
-    await assertFails(setDoc(doc(spoofDb, 'admins', VIEWER), { createdAt: ts() }))
-    await assertFails(getDoc(doc(spoofDb, 'usage', OWNER)))
-  })
-
-  it('nobody else can create an admins document', async () => {
+  it('no client can create an admins document, not even for itself', async () => {
+    await assertFails(setDoc(doc(db(OWNER), 'admins', OWNER), { createdAt: ts() }))
     await assertFails(setDoc(doc(db(VIEWER), 'admins', VIEWER), { createdAt: ts() }))
     await assertFails(setDoc(doc(db(VIEWER), 'admins', OWNER), { createdAt: ts() }))
+  })
+
+  it('an email claim alone does not make anyone admin', async () => {
+    const emailDb = env
+      .authenticatedContext(VIEWER, { email: 'admin@example.com', email_verified: true })
+      .firestore()
+    await assertFails(setDoc(doc(emailDb, 'admins', VIEWER), { createdAt: ts() }))
+    await assertFails(getDoc(doc(emailDb, 'usage', OWNER)))
+  })
+
+  it('an admin can no longer edit or drop its own flag', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'admins', OWNER), { createdAt: ts() })
+    })
+    await assertFails(setDoc(doc(db(OWNER), 'admins', OWNER), { createdAt: ts() }))
+    await assertFails(deleteDoc(doc(db(OWNER), 'admins', OWNER)))
   })
 
   it('an admin document is only readable by its owner', async () => {
@@ -1203,11 +1205,11 @@ describe('admins', () => {
     await assertFails(getDoc(doc(db(VIEWER), 'admins', OWNER)))
   })
 
-  it('the bootstrap email is admin without a document', async () => {
-    const adminDb = env
-      .authenticatedContext(OWNER, { email: 'iuvalgoldansky@gmail.com', email_verified: true })
-      .firestore()
-    await assertSucceeds(getDoc(doc(adminDb, 'usage', VIEWER)))
+  it('the admins document grants admin reads', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'admins', OWNER), { createdAt: ts() })
+    })
+    await assertSucceeds(getDoc(doc(db(OWNER), 'usage', VIEWER)))
     await assertFails(getDoc(doc(db(VIEWER), 'usage', OWNER)))
   })
 })

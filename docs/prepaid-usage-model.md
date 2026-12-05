@@ -30,7 +30,7 @@ producto; las demás son consecuencias que se derivan de ellas y que el diseño 
 | **D8** | Se retira `entitlements` / `hasPaidPlan()` / `UpgradeDialog`. **Compartir vuelve a ser gratis.** | Menos estados, menos UI, menos soporte. |
 | **D9** | **Nunca** se cortan las lecturas de los datos propios, ni se borra nada por falta de pago. | El export y la lectura sobreviven a cualquier corte. Requisito legal y de confianza. |
 | **D10** | El corte es **degradación a local durable**, nunca negación seca. | Escribir cuesta lo mismo que hoy hasta que el proxy dice "no"; ahí se escribe local y se avisa. |
-| **D11** | Las **cuentas admin no pagan** ni tienen tope. El bootstrap es `iuvalgoldansky@gmail.com`; el admin se marca en `admins/{uid}`. | `freeTierStatus()` y `agentOpsAllowed()` reciben `admin`; el proxy no debita. |
+| **D11** | Las **cuentas admin no pagan** ni tienen tope. El admin se marca en `admins/{uid}`, que sólo escribe el Admin SDK (`node scripts/set-admin.mjs <email>`). | `freeTierStatus()` y `agentOpsAllowed()` reciben `admin`; el proxy no debita. |
 | **D12** | El proxy corre en **Cloud Run**. | Se reusa el stack actual (Node/TypeScript), y la decisión es reversible. |
 | **D13** | **No hay cuentas legacy**: la app no está en producción. Se migra todo al modelo nuevo. | `entitlements` se elimina; no hay datos que preservar. |
 

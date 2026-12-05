@@ -18,7 +18,7 @@ import {
 } from '../lib/notes'
 import { publishOwnDirectoryEntry } from '../lib/directory'
 import { subscribeMyAgents, type Agent } from '../lib/agents'
-import { resolveIsAdmin } from '../lib/admin'
+import { fetchIsAdmin } from '../lib/admin'
 import { isLocalMode, LOCAL_UID } from '../lib/localStore'
 import { t } from '../i18n/index.ts'
 
@@ -100,7 +100,7 @@ export function useIsAdmin(user: User | null) {
       return
     }
     let cancelled = false
-    void resolveIsAdmin(user.uid, user.email).then((admin) => {
+    void fetchIsAdmin(user.uid).then((admin) => {
       if (!cancelled) setIsAdmin(admin)
     })
     return () => {

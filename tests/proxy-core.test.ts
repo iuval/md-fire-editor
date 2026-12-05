@@ -273,7 +273,7 @@ describe('ACL y pagador', () => {
 
   it('el admin no paga ni tiene tope (D11)', async () => {
     const store = seed({
-      'admins/owner': { email: 'iuvalgoldansky@gmail.com' },
+      'admins/owner': { createdAt: '2026-11-01T00:00:00.000Z' },
       [`allowance/owner/days/${DAY}`]: { day: DAY, opsUsed: 5000 },
     })
     const result = await op(store)
