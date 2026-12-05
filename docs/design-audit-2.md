@@ -277,6 +277,8 @@ one depth on the same column").
 Nothing from A1–A12 except **A9** (the differentiator surface, P3) and **A11** (the 6px resizer,
 noted, not recommended).
 
-One new item seen while closing A6: Settings ▸ Vault's **Export everything** is an accent-filled
-button, which DESIGN §4 rules out ("one primary action … as text-weight and a hairline, not as an
-accent fill"). Not changed here.
+**A13 · Every primary button was an accent fill (fixed 2026-12-04).** Found on Settings ▸ Vault's
+*Export everything*, but the cause was the base `.btn`, so all 15 primary buttons broke DESIGN §2,
+§4 and §9.4. `.btn` is now ink: text colour, 600 weight, a hairline at 62 % of the text colour,
+`bg-3` on hover; `.btn.ghost` keeps the plain border hairline at 500. `--color-accent-solid` now
+only paints the quota bar.

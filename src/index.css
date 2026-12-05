@@ -1926,20 +1926,32 @@ body.tab-dragging .pane-drop {
   min-height: 32px;
   padding: 6px 12px;
   border-radius: var(--radius-control);
-  border: none;
-  background: light-dark(var(--color-accent-solid), var(--color-accent-solid-dark));
-  color: #fff;
+  /* The primary action is ink, not accent (DESIGN §2, §4, §9.4): the accent is
+     the collaborator colour, and a filled accent button on every dialog spent
+     it on the one thing that has no person behind it. What says "this one" is
+     weight and a hairline drawn in the text colour, against the ghost's plain
+     border hairline beside it. */
+  border: 1px solid light-dark(
+    color-mix(in oklab, var(--color-text) 62%, transparent),
+    color-mix(in oklab, var(--color-text-dark) 62%, transparent)
+  );
+  background: none;
+  color: light-dark(var(--color-text), var(--color-text-dark));
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   /* The same class dresses an <a> where the action leaves the app. */
   text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  background: light-dark(var(--color-bg-3), var(--color-bg-3-dark));
 }
 
 .btn.ghost {
-  background: none;
-  border: 1px solid light-dark(var(--color-border), var(--color-border-dark));
-  color: light-dark(var(--color-text), var(--color-text-dark));
+  border-color: light-dark(var(--color-border), var(--color-border-dark));
+  font-weight: 500;
 }
 
 /* The destructive action is outlined in the danger colour, not filled with it:
@@ -1956,6 +1968,7 @@ body.tab-dragging .pane-drop {
    ambiguity about whether it can be pressed. */
 .btn:disabled {
   background: light-dark(var(--color-bg-3), var(--color-bg-3-dark));
+  border-color: transparent;
   color: light-dark(var(--color-muted), var(--color-muted-dark));
   opacity: 1;
   cursor: default;
