@@ -13,6 +13,9 @@ import { t } from './i18n/index.ts'
  */
 const AppTree = lazy(() => import('./AppTree'))
 
+// index.html paints this same fallback before any script runs (first paint no
+// longer waits for the React chunk). Change one, change the other —
+// tests/app-layout.test.ts holds them together.
 export default function App() {
   return (
     <Suspense fallback={<div className="empty">{t('common.loading')}</div>}>

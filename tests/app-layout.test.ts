@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { en } from '../src/i18n/en'
 
 /**
  * `/` is the app. A first visit lands in the editor, not on a page about the
@@ -25,7 +26,10 @@ describe('the app lives at /', () => {
   it('serves the editor shell and explains the product without JavaScript', () => {
     expect(appIndex).toContain('<link rel="canonical" href="https://firemd.app/" />')
     expect(appIndex).toContain('<meta property="og:url" content="https://firemd.app/" />')
-    expect(appIndex).toContain('<div id="root"></div>')
+    // The HTML paints the Suspense fallback itself, so the first paint does not
+    // wait for the React chunk. It has to be the same node App.tsx renders, or
+    // React's first render would visibly swap it.
+    expect(appIndex).toContain(`<div id="root"><div class="empty">${en.common.loading}</div></div>`)
     // The reviewer and the link preview read this, not the React tree.
     expect(appIndex).toContain('<noscript>')
     expect(appIndex).toMatch(/FireMD is a notes app for Markdown/)

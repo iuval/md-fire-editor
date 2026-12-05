@@ -68,7 +68,11 @@
     <meta name="twitter:image" content="https://firemd.app/og-image.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The same "Loading…" the Suspense fallback in App.tsx renders, painted by
+         the HTML itself: until now the first paint waited for the React chunk,
+         which shares the pipe with the editor and Firebase (mobile Lighthouse:
+         FCP 3.1 s). React's first render replaces it with the identical node. -->
+    <div id="root"><div class="empty">Loading…</div></div>
     <!--
       The editor needs JavaScript. A reader that fetches this document without
       running it still gets the name, the purpose and the way into the rest of
