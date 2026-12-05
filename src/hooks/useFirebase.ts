@@ -19,7 +19,7 @@ import {
 import { publishOwnDirectoryEntry } from '../lib/directory'
 import { subscribeMyAgents, type Agent } from '../lib/agents'
 import { resolveIsAdmin } from '../lib/admin'
-import { isLocalMode } from '../lib/localStore'
+import { isLocalMode, LOCAL_UID } from '../lib/localStore'
 import { t } from '../i18n/index.ts'
 
 export function useAuth() {
@@ -111,6 +111,11 @@ export function useIsAdmin(user: User | null) {
   return isAdmin
 }
 
+/** A signed-in account's uid, as opposed to none or the visitor's local one. */
+export function isCloudUid(uid: string | undefined): uid is string {
+  return Boolean(uid) && uid !== LOCAL_UID && !isLocalMode()
+}
+
 export function useWorkspace(uid: string | undefined) {
   const [notes, setNotes] = useState<Note[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
@@ -197,7 +202,7 @@ export function useWorkspace(uid: string | undefined) {
    */
   const attemptedBodies = useRef(new Map<string, number>())
   useEffect(() => {
-    if (!uid) return
+    if (!isCloudUid(uid)) return
     // Twice per note is enough: a permission error (rules newer than the deploy)
     // is not worth a retry storm, but a transient one does get another chance.
     const legacy = notes.filter(
@@ -216,9 +221,12 @@ export function useWorkspace(uid: string | undefined) {
       .catch(() => undefined)
   }, [notes, uid])
 
-  // v1 → v2 migration, once per browser.
+  // v1 → v2 migration, once per browser — and only for a real account. A guest's
+  // uid is LOCAL_UID: the query (`users/local/notes`) opened a Firestore channel
+  // on every visitor's first load, and it spent the once-per-browser flag, so a
+  // visitor who then signed in to an old account never had those notes moved.
   useEffect(() => {
-    if (!uid || !isFirebaseReady()) return
+    if (!isCloudUid(uid) || !isFirebaseReady()) return
     if (localStorage.getItem(MIGRATION_FLAG)) return
     localStorage.setItem(MIGRATION_FLAG, '1')
     void migrateLegacyNotes(uid).catch(() => localStorage.removeItem(MIGRATION_FLAG))
