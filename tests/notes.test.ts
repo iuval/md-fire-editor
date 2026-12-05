@@ -12,6 +12,7 @@ import {
   reserveNoteId,
   rootPatch,
   settleWrites,
+  isSnapshotAnswer,
   type Folder,
   type Note,
 } from '../src/lib/notes'
@@ -320,5 +321,22 @@ describe('emptying a folder to delete it', () => {
 
     expect(called).toBe(false)
     expect(refused).toEqual([])
+  })
+})
+
+describe('a restored tab before the server answers', () => {
+  it('does not treat a cache miss as "this note does not exist"', () => {
+    // The persistent cache answers first. For a document it has never held,
+    // that answer is "missing", and the pane used to show "no access" for it.
+    expect(isSnapshotAnswer(false, true)).toBe(false)
+  })
+
+  it('acts on a document that exists, wherever it came from', () => {
+    expect(isSnapshotAnswer(true, true)).toBe(true)
+    expect(isSnapshotAnswer(true, false)).toBe(true)
+  })
+
+  it('reports a miss once the server has confirmed it', () => {
+    expect(isSnapshotAnswer(false, false)).toBe(true)
   })
 })

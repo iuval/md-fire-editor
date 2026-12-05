@@ -246,9 +246,26 @@ export function subscribeNote(
   if (!db) return () => undefined
   return onSnapshot(
     doc(db, 'notes', noteId),
-    (snap) => onChange(snap.exists() ? toNote(snap.id, snap.data()) : null),
+    (snap) => {
+      if (!isSnapshotAnswer(snap.exists(), snap.metadata.fromCache)) return
+      onChange(snap.exists() ? toNote(snap.id, snap.data()) : null)
+    },
     (err) => onError(err.message)
   )
+}
+
+/**
+ * Whether a document snapshot is an answer the UI may act on.
+ *
+ * With the persistent cache, the first snapshot of a document the cache has
+ * never held arrives *from the cache* and says "does not exist" — before the
+ * server has been asked. A tab restored at startup hit exactly that, and the
+ * pane said "This note does not exist or you do not have access" for a note
+ * that was a few hundred milliseconds from loading. A document that exists is
+ * always an answer; a miss only counts once the server has confirmed it.
+ */
+export function isSnapshotAnswer(exists: boolean, fromCache: boolean): boolean {
+  return exists || !fromCache
 }
 
 /** The note body document. Kept apart so the workspace list stays small. */
@@ -272,7 +289,12 @@ export function subscribeNoteBody(
   if (!db) return () => undefined
   return onSnapshot(
     bodyRef(noteId),
-    (snap) => onChange(snap.exists() ? ((snap.data().markdown as string) ?? '') : null),
+    (snap) => {
+      // Same cache-first miss as `subscribeNote`: reported as `null`, it would
+      // open an empty, editable page over a note that has text on the server.
+      if (!isSnapshotAnswer(snap.exists(), snap.metadata.fromCache)) return
+      onChange(snap.exists() ? ((snap.data().markdown as string) ?? '') : null)
+    },
     (err) => onError(err.message)
   )
 }

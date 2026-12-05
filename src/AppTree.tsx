@@ -721,7 +721,15 @@ function AppTree() {
             return { ...prev, [id]: note }
           })
           setNoteErrors((prev) => {
-            if (note) return prev
+            // A note that arrives clears whatever an earlier snapshot reported;
+            // an error that outlived its cause pinned a readable note behind
+            // "no access" until the next edit of its body.
+            if (note) {
+              if (!(id in prev)) return prev
+              const next = { ...prev }
+              delete next[id]
+              return next
+            }
             return id in prev ? prev : { ...prev, [id]: t('app.noAccess') }
           })
         },
