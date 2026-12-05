@@ -145,6 +145,31 @@ describe('CanvasSurface with a real Obsidian canvas', () => {
     expect(host.querySelector('[data-node-id="dup2"]')!.textContent).toBe('nuevo texto')
   })
 
+  it('indents with Tab inside the card instead of leaving it', () => {
+    const canvas = seeded()
+    const host = mount(canvas)
+    const element = host.querySelector<HTMLElement>('[data-node-id="dup2"]')!
+    act(() => element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    const textarea = host.querySelector<HTMLTextAreaElement>('textarea.canvas-editor')!
+    const original = textarea.value
+
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    act(() => {
+      textarea.setSelectionRange(0, 0)
+      textarea.dispatchEvent(tab)
+    })
+    expect(tab.defaultPrevented).toBe(true)
+    expect(textarea.value).toBe('\t' + original)
+    // Still editing: Tab did not end the edit or move to another control.
+    expect(host.querySelector('textarea.canvas-editor')).toBe(textarea)
+
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+      textarea.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(canvas.textOf('dup2')).toBe(original)
+  })
+
   it('deletes the selection with Delete and adds cards from the bar', () => {
     const canvas = seeded()
     const host = mount(canvas)

@@ -6,6 +6,7 @@ import { parseCardMarkdown, type Block, type Inline } from '../lib/canvas/markdo
 import type { Rect } from '../lib/canvas/geometry'
 import { canvasColor } from '../lib/canvas/colors'
 import { useT } from '../i18n/index.ts'
+import { applyTextEdit, indentEdit } from '../lib/textIndent'
 
 /**
  * One card. Presentation only: the surface owns selection, dragging, resizing
@@ -209,6 +210,14 @@ function TextEditor({
         // those keys belong to the text, not to the canvas.
         event.stopPropagation()
         if (event.key === 'Escape') commit()
+        // Tab indents instead of moving focus away (which would also blur
+        // the card and end the edit). Escape is how the editor is left.
+        if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          event.preventDefault()
+          const target = event.currentTarget
+          const edit = indentEdit(target.value, target.selectionStart, target.selectionEnd, event.shiftKey)
+          if (edit) applyTextEdit(target, edit)
+        }
       }}
     />
   )
