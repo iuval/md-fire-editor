@@ -1398,6 +1398,9 @@ body.tab-dragging .pane-drop {
   line-height: 1.65;
   color: light-dark(var(--color-text), var(--color-text-dark));
   caret-color: light-dark(var(--color-accent), var(--color-accent-dark));
+  /* Tab types a real tab (and indents code by four spaces): the browser's
+     eight-column tab is twice what anyone expects in a note. */
+  tab-size: 4;
 }
 
 .md-editor-content {

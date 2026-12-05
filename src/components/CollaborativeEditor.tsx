@@ -10,6 +10,7 @@ import type { AwarenessUser, CollabUser } from '../lib/collab/awareness'
 import { MAX_MARKDOWN_BYTES, type Note } from '../lib/notes'
 import { colorForUid } from '../lib/collab/presenceColors'
 import { buildEditorExtensions } from '../lib/editor/extensions'
+import { setContentOutsideHistory } from '../lib/editor/content'
 import { MarkdownEmitter } from '../lib/editor/markdownEmitter'
 import { EditorToolbar } from './EditorToolbar'
 
@@ -159,7 +160,7 @@ export function CollaborativeEditor({
         // Only the first view of a note may seed it: the second one renders
         // what the shared document already holds.
         if (session.claimSeed(owner) && fragment.length === 0 && body.trim()) {
-          instance.commands.setContent(body)
+          setContentOutsideHistory(instance, body)
         }
         // Seeding fires `update` too. Emitting that echo made every *open* bump
         // `updatedAt`, reordering the note inside its folder.
@@ -193,7 +194,7 @@ export function CollaborativeEditor({
     // Adopt before applying: the `update` this triggers must not look like a
     // local edit (it would be written straight back).
     emitter.adopt(incoming)
-    editor.commands.setContent(incoming)
+    setContentOutsideHistory(editor, incoming)
   }, [editor, body, emitter, session, owner])
 
   useEffect(() => {

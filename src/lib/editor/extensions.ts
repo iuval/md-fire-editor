@@ -9,6 +9,7 @@ import type * as Y from 'yjs'
 import { TagHighlight } from '../../components/extensions/tagHighlight'
 import type { CollabUser } from '../collab/awareness'
 import { t } from '../../i18n/index.ts'
+import { EditorKeys, MarkdownSafeText } from './keys'
 
 /** The subset of y-protocols Awareness that CollaborationCaret talks to. */
 interface AwarenessLike {
@@ -43,7 +44,11 @@ export function buildEditorExtensions(options: {
   placeholder?: string
 }): Extensions {
   return [
-    StarterKit.configure({ undoRedo: false }),
+    // Undo/redo comes from Collaboration (the Yjs history), not StarterKit.
+    // Code blocks are not given CodeBlock's own Tab indent: it inserts through
+    // the markdown parser, which swallows the spaces. EditorKeys does it.
+    StarterKit.configure({ undoRedo: false, text: false }),
+    MarkdownSafeText,
     Collaboration.configure({ document: options.doc, field: 'content' }),
     CollaborationCaret.configure({
       provider: { awareness: options.awareness },
@@ -56,6 +61,7 @@ export function buildEditorExtensions(options: {
     TableKit.configure({ table: { resizable: false } }),
     Placeholder.configure({ placeholder: options.placeholder ?? t('app.editorPlaceholder') }),
     TagHighlight,
+    EditorKeys,
     Markdown.configure({ html: false, transformPastedText: true }),
   ]
 }
