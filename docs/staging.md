@@ -34,6 +34,9 @@ Creación (una sola vez, en la consola de Firebase):
 4. Si App Check está *enforced*: registrar un **debug token** para el navegador de pruebas
    (`FIREBASE_APPCHECK_DEBUG_TOKEN`) y guardarlo **en el gestor de secretos, nunca en el repo**.
 5. Firestore: modo producción, ubicación acorde a producción (no se puede cambiar después).
+6. Después de entrar una vez con tu cuenta, marcarla como admin (ningún cliente puede crear
+   ese flag): `gcloud auth application-default login` y
+   `node scripts/set-admin.mjs <tu-email> --project firemd-staging`.
 
 ## Antes de producción
 

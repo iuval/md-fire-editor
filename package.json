@@ -60,5 +60,11 @@
   },
   "bin": {
     "firemd": "agent/cli.mjs"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7",
+    "workbox-build": {
+      "glob": "^15.0.0"
+    }
   }
 }

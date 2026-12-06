@@ -115,21 +115,38 @@ desincroniza. La cuota sí es por día.
 ## 5. Despliegue
 
 ```bash
-# 1. Servicio (Cloud Run, escala a 0)
+# 1. Servicio (Cloud Run, escala a 0) — redeploy de código: conserva las variables
 cd server
 gcloud run deploy firemd-proxy \
   --source . \
   --region southamerica-east1 \
-  --allow-unauthenticated \
-  --set-env-vars GOOGLE_CLOUD_PROJECT=md-sync-app,ALLOWED_ORIGINS=https://md-sync-app.web.app
+  --project md-sync-app
 ```
+
+> **No uses `--set-env-vars` en un redeploy.** Reemplaza *todas* las variables del
+> servicio: borraría `POLAR_ACCESS_TOKEN` y `POLAR_WEBHOOK_SECRET` y el checkout
+> dejaría de funcionar. Para cambiar una variable usá `--update-env-vars CLAVE=valor`
+> (sólo toca esa), y los secretos mejor desde Secret Manager con `--update-secrets`.
+
+Primer despliegue (servicio nuevo, todavía sin variables):
+
+```bash
+gcloud run deploy firemd-proxy \
+  --source . \
+  --region southamerica-east1 \
+  --project md-sync-app \
+  --allow-unauthenticated \
+  --update-env-vars '^@^GOOGLE_CLOUD_PROJECT=md-sync-app@ALLOWED_ORIGINS=https://firemd.app,https://www.firemd.app,https://md-sync-app.web.app'
+```
+
+(`^@^` cambia el separador de variables a `@`, porque `ALLOWED_ORIGINS` lleva comas.)
 
 Variables:
 
 | Variable | Uso |
 |---|---|
 | `GOOGLE_CLOUD_PROJECT` | proyecto de Firestore (o el default de Cloud Run) |
-| `ALLOWED_ORIGINS` | lista separada por comas para CORS (`https://md-sync-app.web.app`) |
+| `ALLOWED_ORIGINS` | lista separada por comas para CORS. La app llama por `/api` en su mismo origen (rewrite de Hosting), así que sólo hace falta para llamadas directas a la URL de Cloud Run |
 | `POLAR_ACCESS_TOKEN` | OAT de Polar (`polar_oat_…`), scope `checkouts:write` (E6) |
 | `POLAR_CUSTOM_PRODUCT_ID` | producto "Firemd Credits" con precio libre (`custom`, mínimo $1) |
 | `POLAR_PRODUCT_1/5/20` | opcional: un producto por pack, si algún día se vuelve a precios fijos |
