@@ -1414,6 +1414,17 @@ body.tab-dragging .pane-drop {
   margin-top: 0.55em;
 }
 
+/* Obsidian's line model: each line of the file is a paragraph, and a blank
+   line is an empty one, so lines sit flush and the spacing is the writer's.
+   Lists hug the line above and below them, as in Obsidian. */
+.md-editor-content p { margin: 0; }
+.md-editor-content > p + p,
+.md-editor-content > p + :is(ul, ol),
+.md-editor-content > :is(ul, ol) + p,
+.md-editor-content li > * + * {
+  margin-top: 0;
+}
+
 .md-editor-content h1,
 .md-editor-content h2,
 .md-editor-content h3,
@@ -1446,6 +1457,38 @@ body.tab-dragging .pane-drop {
 .md-editor-content ul { list-style: disc; }
 .md-editor-content ol { list-style: decimal; }
 .md-editor-content li::marker { color: light-dark(var(--color-muted), var(--color-muted-dark)); }
+
+/* Tasks, Obsidian's way: the box replaces the bullet, and a done task (any
+   character but a space between the brackets) is struck through and muted. */
+.md-editor-content li.task-item {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45em;
+  margin-left: -1.3em;
+}
+.md-editor-content ol > li.task-item { margin-left: 0; list-style: decimal; display: list-item; }
+.md-editor-content ol > li.task-item > .task-item-box { margin-right: 0.45em; }
+.md-editor-content .task-item-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 1.65em;
+  user-select: none;
+}
+.md-editor-content .task-item-checkbox {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0;
+  cursor: pointer;
+  accent-color: light-dark(var(--color-accent), var(--color-accent-dark));
+}
+.md-editor-content .task-item-checkbox:disabled { cursor: default; }
+.md-editor-content .task-item-content { flex: 1; min-width: 0; }
+.md-editor-content li.task-item[data-checked="true"] > .task-item-content > p {
+  text-decoration: line-through;
+  color: light-dark(var(--color-muted), var(--color-muted-dark));
+}
 
 .md-editor-content blockquote {
   border-left: 2px solid light-dark(var(--color-border), var(--color-border-dark));

@@ -10,18 +10,31 @@ const isBlockBoundary = (node: ChildNode | null) =>
 
 /**
  * Newlines outside `<pre>` in markdown-it's HTML are of two kinds. Between
- * words they are soft line breaks, which read as a space. Next to a block
- * (`<li>item\n<ul>`) they are only layout, and must vanish — kept as a space
- * they become a trailing blank on the list item.
+ * words they are soft line breaks, which Obsidian shows as line breaks: they
+ * become `<br data-soft>`, written back as a plain newline. Next to a block
+ * (`<li>item\n<ul>`) they are only layout, and must vanish.
  */
-function softBreaksToSpaces(root: HTMLElement) {
+function softBreaksToLineBreaks(root: HTMLElement) {
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.nodeValue?.match(/[\r\n]/) || node.parentElement?.closest('pre')) continue
-    let value = node.nodeValue
+    if (/[\r\n]/.test(node.nodeValue ?? '') && !node.parentElement?.closest('pre')) texts.push(node as Text)
+  }
+  for (const node of texts) {
+    let value = node.nodeValue ?? ''
     if (isBlockBoundary(node.previousSibling)) value = value.replace(/^[\r\n]+/, '')
     if (isBlockBoundary(node.nextSibling)) value = value.replace(/[\r\n]+$/, '')
-    node.nodeValue = value.replace(/\r?\n|\r/g, ' ')
+    const lines = value.split(/\r?\n|\r/)
+    const fragment = root.ownerDocument.createDocumentFragment()
+    lines.forEach((line, index) => {
+      if (index > 0) {
+        const br = root.ownerDocument.createElement('br')
+        br.setAttribute('data-soft', '')
+        fragment.appendChild(br)
+      }
+      if (line) fragment.appendChild(root.ownerDocument.createTextNode(line))
+    })
+    node.replaceWith(fragment)
   }
 }
 
@@ -30,15 +43,13 @@ function softBreaksToSpaces(root: HTMLElement) {
  *
  * tiptap-markdown turns markdown into HTML and lets the browser's rules
  * collapse its whitespace, so `a   b` came back as `a b`, a tab in the middle
- * of a line as a space, and a leading tab (written `&#9;`) as nothing. Parsing
- * with whitespace preserved fixes that, but ProseMirror then turns every
- * newline into a hard break, and a markdown soft line break is only a space —
- * so those become spaces first, as a markdown renderer would show them.
+ * of a line as a space, and a leading tab (written `&#9;`) as nothing. Here
+ * whitespace is preserved, and each soft line break is made explicit first.
  */
 export function markdownToDoc(editor: Editor, markdown: string): ProseMirrorNode {
   const html = (editor.storage as unknown as MarkdownParserStorage).markdown.parser.parse(markdown)
   const dom = elementFromString(html)
-  softBreaksToSpaces(dom)
+  softBreaksToLineBreaks(dom)
   return DOMParser.fromSchema(editor.schema).parse(dom, { preserveWhitespace: true })
 }
 

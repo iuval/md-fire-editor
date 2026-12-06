@@ -1,4 +1,4 @@
-import { Extension, Node } from '@tiptap/core'
+import { Extension } from '@tiptap/core'
 import type { Editor } from '@tiptap/core'
 
 const TAB = '\t'
@@ -104,12 +104,19 @@ export const EditorKeys = Extension.create({
         }
         const blocks = selectedTextblocks(editor)
         if (empty || blocks.length <= 1) {
-          return editor.commands.command(({ tr }) => {
-            tr.insertText(TAB)
+          return editor.commands.command(({ tr, state }) => {
+            // At the start of a line the tab is plain text, not bold or
+            // italic: markdown moves whitespace outside `**`, which would put
+            // the tab at the line start unprotected (an indented code block).
+            const atLineStart = state.selection.$from.parentOffset === 0
+            if (atLineStart) tr.replaceSelectionWith(state.schema.text(TAB), false)
+            else tr.insertText(TAB)
             return true
           })
         }
-        return insertAtEach(editor, blocks.map((block) => block.pos), TAB)
+        // Blank lines stay blank, as in Obsidian: a lone tab is invisible
+        // and would be written out as `&#9;`.
+        return insertAtEach(editor, blocks.filter((block) => block.text).map((block) => block.pos), TAB)
       },
       'Shift-Tab': ({ editor }) => {
         if (!editor.isEditable) return false
@@ -133,52 +140,6 @@ export const EditorKeys = Extension.create({
         )
       },
       'Mod-s': () => true,
-    }
-  },
-})
-
-/** Same escaping tiptap-markdown applies to text (`html: false`). */
-const escapeHTML = (value: string) => value.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/**
- * A run of whitespace at the start of a block, as character references when
- * markdown would read it as syntax: a tab or four spaces (indented code), or
- * spaces before `-`, `+`, `*` or `>` (a list or a quote — the serializer only
- * escapes those at column 0). One to three plain spaces are left alone.
- */
-function protectLeadingWhitespace(run: string, _offset: number, text: string): string {
-  const syntax = run.includes('\t') || run.length >= 4 || /^[-+*>]/.test(text.slice(run.length))
-  return syntax ? run.replace(/\t/g, '&#9;').replace(/ /g, '&#32;') : run
-}
-
-interface SerializerState {
-  atBlockStart?: boolean
-  text(text: string, escape?: boolean): void
-}
-
-/**
- * StarterKit's text node, with one change to how it is written as markdown:
- * whitespace at the start of a block is written as character references.
- *
- * A paragraph that begins with a tab (what Tab types) or four spaces is an
- * *indented code block* in markdown, so the note would come back — on the
- * next load, in an export, or for the agent CLI — as code. A line that begins
- * with spaces and then `-`, `1.` or `#` would come back as a list or a
- * heading, because the serializer only escapes those markers at column 0.
- */
-export const MarkdownSafeText = Node.create({
-  name: 'text',
-  group: 'inline',
-
-  addStorage() {
-    return {
-      markdown: {
-        serialize(state: SerializerState, node: { text?: string }) {
-          let text = escapeHTML(node.text ?? '')
-          if (state.atBlockStart) text = text.replace(/^[ \t]+/, protectLeadingWhitespace)
-          state.text(text)
-        },
-      },
     }
   },
 })

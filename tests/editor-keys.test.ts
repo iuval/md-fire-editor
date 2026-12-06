@@ -63,10 +63,11 @@ describe('Tab never leaves the note', () => {
     editor.commands.setTextSelection({ from: 2, to: editor.state.doc.content.size - 2 })
     expect(press(editor, 'Tab')).toBe(true)
     const lines = () => editor.state.doc.content.content.map((node) => node.textContent)
-    expect(lines()).toEqual(['\tuno', '\tdos', '\ttres'])
+    // The blank line between them (an empty paragraph) stays blank.
+    expect(lines()).toEqual(['\tuno', '', '\tdos', '', '\ttres'])
     editor.commands.setTextSelection({ from: 2, to: editor.state.doc.content.size - 2 })
     expect(press(editor, 'Tab', { shiftKey: true })).toBe(true)
-    expect(lines()).toEqual(['uno', 'dos', 'tres'])
+    expect(lines()).toEqual(['uno', '', 'dos', '', 'tres'])
   })
 
   it('nests and un-nests list items, and keeps focus on the first item', () => {
@@ -111,15 +112,23 @@ describe('Tab never leaves the note', () => {
 })
 
 describe('the rest of the keyboard', () => {
-  it('splits with Enter and breaks the line with Shift+Enter', () => {
+  it('makes a new line on Enter and a blank line on Enter twice, as Obsidian', () => {
     const editor = open('hola mundo')
     caretAfter(editor, 'hola')
     expect(press(editor, 'Enter')).toBe(true)
     expect(editor.state.doc.childCount).toBe(2)
+    // One leading space is harmless in markdown, so it is written as is.
+    expect(markdownOf(editor)).toBe('hola\n mundo')
     caretAfter(editor, 'mun')
     expect(press(editor, 'Enter', { shiftKey: true })).toBe(true)
-    // One leading space is harmless in markdown, so it is written as is.
-    expect(markdownOf(editor)).toBe('hola\n\n mun\\\ndo')
+    expect(markdownOf(editor)).toBe('hola\n mun\ndo')
+
+    const twice = open('uno dos')
+    caretAfter(twice, 'uno ')
+    press(twice, 'Enter')
+    press(twice, 'Enter')
+    expect(markdownOf(twice)).toBe('uno \n\ndos')
+    expect(markdownOf(open('uno\n\ndos'))).toBe('uno\n\ndos')
   })
 
   it('formats with the usual shortcuts', () => {
@@ -185,9 +194,13 @@ describe('loading a note keeps its whitespace', () => {
     expect(markdownOf(editor)).toBe('a   b\tc')
   })
 
-  it('still reads a soft line break as a space, not a hard break', () => {
-    const editor = open('una línea\nsigue acá\n\n> cita\n> larga')
-    expect(markdownOf(editor)).toBe('una línea sigue acá\n\n> cita larga')
+  it('keeps a single newline as a line break, the way Obsidian shows it', () => {
+    const markdown = 'una línea\nsigue acá\n\n> cita\n> larga'
+    const editor = open(markdown)
+    // Each line is its own paragraph, the blank line an empty one.
+    const lines = editor.state.doc.content.content.map((node) => [node.type.name, node.textContent])
+    expect(lines.slice(0, 3)).toEqual([['paragraph', 'una línea'], ['paragraph', 'sigue acá'], ['paragraph', '']])
+    expect(markdownOf(editor)).toBe(markdown)
   })
 
   it('adds no blank to a list item that holds a nested list', () => {

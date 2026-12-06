@@ -253,6 +253,22 @@ returns the raw JSON, but `patch` and `append` refuse it with `E_CANVAS`: a text
 would corrupt it. To change one, `vault pull` it, edit the `.canvas` file and `vault push` it
 back. The body must stay valid JSON and under 600 KB.
 
+### How the app writes Markdown
+
+The editor reads and writes Markdown the way Obsidian does, so a note keeps its exact text
+when someone opens it in the app. Write the same way:
+
+- `[[wikilinks]]`, `![[embeds]]`, `> [!note]` callouts, `[^1]` footnotes, `%%comments%%`
+  and `==highlights==` are left exactly as written. Do not escape their brackets.
+- Tasks are `- [ ] open` and `- [x] done`, in bullet or numbered lists, mixed with plain
+  items. Any other character in the brackets (`[/]`, `[-]`) is kept and counts as done.
+- Lines work as in Obsidian: each newline is a new line, and blank lines are kept as the
+  user typed them (one Enter writes `\n`, two write a blank line).
+- A line the user indented with Tab starts with `&#9;` (one per tab), because a literal
+  tab at the start of a line is an indented code block. Keep the `&#9;` when you edit
+  that line, and include it in `--find`: `patch` matches the stored text, not what the
+  app displays.
+
 ---
 
 ## 6. Vault: notes as files

@@ -9,7 +9,16 @@ import type * as Y from 'yjs'
 import { TagHighlight } from '../../components/extensions/tagHighlight'
 import type { CollabUser } from '../collab/awareness'
 import { t } from '../../i18n/index.ts'
-import { EditorKeys, MarkdownSafeText } from './keys'
+import { EditorKeys } from './keys'
+import {
+  LinkableCode,
+  MarkdownSafeText,
+  ObsidianBulletList,
+  ObsidianHardBreak,
+  ObsidianParagraph,
+  LineLayout,
+} from './obsidianMarkdown'
+import { ObsidianListItem } from './tasks'
 
 /** The subset of y-protocols Awareness that CollaborationCaret talks to. */
 interface AwarenessLike {
@@ -47,8 +56,25 @@ export function buildEditorExtensions(options: {
     // Undo/redo comes from Collaboration (the Yjs history), not StarterKit.
     // Code blocks are not given CodeBlock's own Tab indent: it inserts through
     // the markdown parser, which swallows the spaces. EditorKeys does it.
-    StarterKit.configure({ undoRedo: false, text: false }),
+    // The list item is Obsidian's: any item can be a task (`- [ ]`, `- [x]`,
+    // `- [/]`…), so lists may mix tasks and plain items.
+    // Text, paragraphs, line breaks and bullet lists are written back the way
+    // Obsidian wrote them (see obsidianMarkdown.ts).
+    StarterKit.configure({
+      undoRedo: false,
+      text: false,
+      paragraph: false,
+      hardBreak: false,
+      bulletList: false,
+      listItem: false,
+      code: false,
+    }),
+    LinkableCode,
     MarkdownSafeText,
+    ObsidianParagraph,
+    ObsidianHardBreak,
+    ObsidianBulletList,
+    ObsidianListItem,
     Collaboration.configure({ document: options.doc, field: 'content' }),
     CollaborationCaret.configure({
       provider: { awareness: options.awareness },
@@ -59,9 +85,14 @@ export function buildEditorExtensions(options: {
     // these nodes a GFM table is flattened into a paragraph on load and the
     // flattened text is what gets written back.
     TableKit.configure({ table: { resizable: false } }),
-    Placeholder.configure({ placeholder: options.placeholder ?? t('app.editorPlaceholder') }),
+    // Only on an empty note: blank lines are ordinary lines here, and a hint
+    // on every one the caret visits is noise Obsidian does not have.
+    Placeholder.configure({
+      placeholder: ({ editor }) => (editor.isEmpty ? (options.placeholder ?? t('app.editorPlaceholder')) : ''),
+    }),
     TagHighlight,
     EditorKeys,
+    LineLayout,
     Markdown.configure({ html: false, transformPastedText: true }),
   ]
 }
